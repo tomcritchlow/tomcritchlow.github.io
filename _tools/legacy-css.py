@@ -10,7 +10,8 @@ rules for classes that appear in content, scoped to .post-body. Run from the rep
 import glob, re
 
 PATTERNS = ('_posts/*', 'wiki/**/*.md', 'wiki/**/*.html', '_library/*', 'blogchains/*', '*.md',
-            '_includes/blogchain-nav-*.html', '_includes/tufte-*.html')
+            '_includes/blogchain-nav-*.html', '_includes/tufte-*.html',
+            'advisor.html', 'consulting.html', 'map.html', 'canon.html')
 used = set()
 for pattern in PATTERNS:
     for path in glob.glob(pattern, recursive=True):
@@ -45,6 +46,8 @@ rules += pick(css[pos:])
 custom = '''.post-body .newgreen{color:var(--green-ink)}
 .post-body .b--newgreen{border-color:var(--mark)}
 .post-body .bg-newgreen-light{background:var(--wash)}
+.post-body a.bg-newgreen,.post-body .bg-newgreen{background:var(--green-ink);color:var(--bg);text-decoration:none}
+.post-body img.h1,.post-body img.h2,.post-body img.h3{box-sizing:content-box}
 .post-body .ibmplexmono{font-family:var(--font-mono)}
 @media (prefers-color-scheme:dark){
 .post-body .black,.post-body .black-70{color:var(--fg)}

@@ -1,50 +1,81 @@
 ---
+title: Library
+subtitle: Everything I've read, quoted and linked.
 ---
-{% assign tags = site.library | map: 'tags' | compact | join: ',' | split: ',' | uniq %}
-
-{% include head.html %}
-
-{% include googleanalytics.html %}
-
-{% include 2024-nav.html %}
-
-{% include library-header.html %}
-
-<div class="mh5-l mb5 mainlinks w-100 ph0-l ph2">
-
-    <div class="w-100 center flex">
-      <input type="search" id="search-box" placeholder="Search items e.g. tag:funk url:fb.com ..." class="w-100 center pa2 i br2 ma3 bw1 ba b--black-20" style="pointer-events: auto;">
-    </div>
-
-  <div id="search-results" class="w-100"></div>
-  <div id="main-content">
-    {% assign sortedlibrary = site.library | sort: 'date_saved' | reverse %}
-    {% for item in sortedlibrary %}
-    <div class="pv4 flex-l bb b--black-10">
-      <div class="w-75-l pr4-l overflow-x-scroll">
-        <div class="f4 b">{%if item.link %}<a class="black" href="{{item.link}}">{{item.title}}</a> <br><span class="fw4 f6 black-50"><img class="mh1 v-mid" src="https://www.google.com/s2/favicons?domain={{item.link}}"> {{ item.link | split: "//" | last | split: "/" | first }}</span>{%else%}{{item.title}}{%endif%}</div>
-        
-        {%if item.content %}
-        <div class="pv2">
-          {{item.content}}
-        </div>
-        {% endif %}
+{% include gs-head.html %}
+{% comment %}
+  Three sources, one list:
+  - _data/cited.yml: every outside link, Quoteback and tweet in the posts. Generated; rebuild with `python3 _tools/extract-library.py`.
+  - _library/*.md: things saved by hand.
+  - the books list in wiki/books/books-read.md.
+  The list is plain HTML; /js/site.js adds search, the filters and date order.
+{% endcomment %}
+{% assign cited = site.data.cited | sort: "last_cited" | reverse %}
+{% assign savedslugs = site.data.cited | map: "saved" | compact %}
+{% comment %} Hand-saved items that are links. Microblog posts are left out of the list for now; their own pages still exist. {% endcomment %}
+{% assign saved = site.library | where_exp: "item", "item.link" | sort: "date_saved" | reverse %}
+{% assign bookpage = site.pages | where: "path", "wiki/books/books-read.md" | first %}
+<header class="field strip">
+  {% include gs-nav.html %}
+  <div class="pad striptitle"><div class="wrap">
+    <h1 class="st1">Library</h1>
+    <p class="st2">Everything I've read, quoted and linked: {% assign n = cited | size %}{% if n > 999 %}{{ n | divided_by: 1000 }},{{ n | modulo: 1000 | prepend: "00" | slice: -3, 3 }}{% else %}{{ n }}{% endif %} sources from {{ site.posts | size }} posts, plus the links I've saved by hand and {{ bookpage.books | size }} books.</p>
+  </div></div>
+</header>
+<canvas class="fade" data-h="36" data-cell="3" aria-hidden="true"></canvas>
+<main class="archive lib pad" id="main"><div class="wrap">
+  <div class="libbar">
+    <input id="libq" type="search" placeholder="Search titles, quotes, sites and notes" aria-label="Search the library" autocomplete="off">
+    <p class="libcount" id="libcount" aria-live="polite"></p>
+  </div>
+  <div class="libchips" id="libchips" role="group" aria-label="Show">
+    <button type="button" data-view="all" aria-pressed="true">Everything</button>
+    <button type="button" data-view="quote" aria-pressed="false">Quotes</button>
+    <button type="button" data-view="multi" aria-pressed="false">Cited more than once</button>
+    <button type="button" data-view="saved" aria-pressed="false">Saved by hand</button>
+    <button type="button" data-view="pile" aria-pressed="false">Saved, never cited</button>
+    <button type="button" data-view="book" aria-pressed="false">Books</button>
+    <button type="button" data-view="tweet" aria-pressed="false">Tweets</button>
+    <button type="button" data-view="video" aria-pressed="false">Videos</button>
+  </div>
+  <div class="libsites" id="libsites" aria-label="Most cited sites"></div>
+  <ol class="srcs" id="srcs">
+    {% for s in cited %}
+    <li class="src" data-k="{{ s.kind }}" data-n="{{ s.cites }}" data-d="{{ s.last_cited }}" data-site="{{ s.domain }}"{% if s.short or s.profile or s.indirect %} data-x{% endif %}{% if s.saved %} data-saved{% endif %}>
+      <div class="src-site">{{ s.domain }}<time>{{ s.first_cited | slice: 0, 4 }}</time></div>
+      <div class="src-main">
+        <a class="src-title" href="{{ s.url }}">{% if s.title != "" %}{{ s.title | escape }}{% elsif s.kind == "tweet" and s.author != "" %}Tweet by {{ s.author_name | default: s.author | escape }}{% else %}{{ s.url | remove: "https://" | remove: "http://" | remove_first: "www." | truncate: 72 | escape }}{% endif %}</a>{% if s.author != "" and s.title != "" %} <span class="src-by">{{ s.author_name | default: s.author | escape }}</span>{% endif %}
+        {% for q in s.quotes %}<blockquote>{{ q.text | truncatewords: 90 | escape }}</blockquote>{% endfor %}
+        {% if s.quotes.size == 0 %}{% assign first = s.cited_in | first %}{% if first.context and first.context != "" %}<p class="src-ctx">{{ first.context | escape }}</p>{% endif %}{% endif %}
+        <p class="src-in">Cited in {% for c in s.cited_in %}<a href="{{ c.url }}">{{ c.title | escape }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}{% if s.saved %} · <a href="/library/{{ s.saved }}/">my note</a>{% endif %}</p>
       </div>
-      <div class="w-25-l ml3-l tr-l">
-        <div class="black-50 f6">{{item.date_saved | date: "%B %-d, %Y"}} <a class="f6 ph2 newgreen b" href="{{item.url}}">#</a> <span class="dib db-l">{% for tag in item.tags %}<a href="/library/?query=tag%3A{{tag}}" class="f6 dib pa2 mr2 bg-light-gray newgreen b br2 link">{{tag}}</a>{% endfor %}</span></div>
-        
-        
-      </div>
-    
-    </div>
+    </li>
     {% endfor %}
-  </div>  
-</div>
-
-</div>  
-
-</div>
-
-
-
-{% include 2024-footer.html %}
+    {% for item in saved %}{% unless item.link == "" or item.link contains "micro.blog" or item.tags contains "microblog" %}
+    {% assign slug = item.path | split: "/" | last | remove: ".md" %}
+    {% unless savedslugs contains slug %}
+    {% assign parts = item.link | split: "/" %}
+    <li class="src" data-k="saved" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}" data-site="{{ parts[2] | remove_first: "www." }}" data-saved data-t="{{ item.tags | join: " " | escape }}">
+      <div class="src-site">{{ parts[2] | remove_first: "www." }}<time>{{ item.date_saved | date: "%Y" }}</time></div>
+      <div class="src-main">
+        <a class="src-title" href="{{ item.link }}">{{ item.title | escape }}</a>{% if item.author and item.author != "" %} <span class="src-by">{{ item.author | escape }}</span>{% endif %}
+        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 90 }}</blockquote>{% endfor %}
+        {% assign note = item.content | strip_html | strip %}{% if note != "" %}<p class="src-ctx">{{ note | truncatewords: 60 }}</p>{% elsif item.description and item.description != "" %}<p class="src-ctx">{{ item.description | strip_html | truncatewords: 40 }}</p>{% endif %}
+        <p class="src-in">Saved {{ item.date_saved | date: "%b %-d, %Y" }}{% for tag in item.tags %} · {{ tag }}{% endfor %} · <a href="{{ item.url }}">my note</a></p>
+      </div>
+    </li>
+    {% endunless %}{% endunless %}{% endfor %}
+    {% for book in bookpage.books %}
+    {% assign anchor = book.title | append: book.author | slugify %}
+    <li class="src" data-k="book" data-n="0" data-d="{{ book.date_finished | escape }}" data-site="book">
+      <div class="src-site">book<time>{{ book.date_finished | escape }}</time></div>
+      <div class="src-main">
+        <a class="src-title" href="/wiki/books/books-read#{{ anchor }}">{{ book.title | escape }}</a>{% if book.author %} <span class="src-by">{{ book.author | escape }}</span>{% endif %}
+        {% if book.notes %}<p class="src-ctx">{{ book.notes | strip_html | truncatewords: 60 }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="libnone" id="libnone" hidden>Nothing matches. Try fewer words, or switch back to Everything.</p>
+</div></main>
+{% include gs-foot.html compact=true %}

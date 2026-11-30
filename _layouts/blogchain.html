@@ -1,44 +1,11 @@
-{% include head.html %}
-
-{% include googleanalytics.html %}
-
-{% include header.html %}
-
+---
+layout: blog
+shell: chain
+---
 {% assign blogchain = page.path | replace: "blogchains/", "" | remove: ".md" %}
-
-<div class="mw8 center lh-copy f4 postcontainer ph3 ph0-l" role="article">
-  
-<p><a href="/writing/">blog</a> / <a href="/blogchains/">blogchains</a> / {{blogchain}}</p>
-
-    <div class="pt4 pt5-l w-two-thirds-ns">
-    
-        <h1 class="f2 f1-l fw8 lh-solid mv1 posttitle">{{page.title}}</h1>
-  
-      {% if page.subtitle %}
-      <h2 class="f3 fw3 lh-copy mv1 subtitle">{{page.subtitle}}</h2>
-        {% endif %}
-  
-    </div>
-
-  {{content}}
- 
-<ol>
-{% for post in site.posts reversed %}
-{% if post.blogchain contains blogchain %}
-
-
-<li><p><a href="{{ post.url }}">{{ post.title }}</a></p>
-<p class="f6 f6-s black-50 pv1">Written on {{ post.date | date: "%-d %B %Y" }}.</p></li>
-
-{{ post.content | truncatewords:60 | strip_html }}
-
-<hr>
-
-{% endif %}
-{% endfor %}
-</ol>  
-</div>
-</div>
-
-
-{% include footer.html %}
+{{ content }}
+<ol class="crisp chainlist">
+{% for post in site.posts reversed %}{% if post.blogchain contains blogchain %}
+<li><a href="{{ post.url }}"><time datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%Y-%m-%d" }}</time><span><b>{{ post.title }}</b><i>{{ post.subtitle | default: post.excerpt | strip_html | truncatewords: 30 }}</i></span></a></li>
+{% endif %}{% endfor %}
+</ol>

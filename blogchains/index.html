@@ -1,16 +1,11 @@
 ---
-layout: blog-sidebar-nav
+layout: blog
 title: Blogchains
+subtitle: Series of posts that build on each other.
 ---
-
-<p><a href="/writing/">blog</a> / <a href="/blogchains/">blogchains</a></p>
-
-Blogchains in progress:
-
-{% assign blogchains = site.pages | where_exp: "item" , "item.path contains 'blogchains'" | where_exp: "item" , "item.path contains '.md'"  %}
-
-<ul>
-{% for page in blogchains %}
-<li><a href="{{page.url}}">{{page.title}}</a></li>
+{% assign blogchains = site.pages | where_exp: "item", "item.path contains 'blogchains'" | where_exp: "item", "item.path contains '.md'" %}
+<ol class="crisp chainlist">
+{% for chain in blogchains %}{% assign slug = chain.path | replace: "blogchains/", "" | remove: ".md" %}{% assign n = site.posts | where_exp: "post", "post.blogchain contains slug" | size %}
+<li><a href="{{ chain.url }}"><time>{{ n }} posts</time><span><b>{{ chain.title }}</b>{% if chain.subtitle %}<i>{{ chain.subtitle }}</i>{% endif %}</span></a></li>
 {% endfor %}
-</ul>
+</ol>

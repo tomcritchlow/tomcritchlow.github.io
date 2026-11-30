@@ -1,0 +1,28 @@
+{% comment %}
+  Head and top bar for The Strategic Independent. The book keeps its own look (cream page, Palatino,
+  its left rail and chapter menu), so these pages load the old stylesheets and jQuery that design was
+  built on. Only the site's navigation bar at the top is shared with the rest of the site.
+{% endcomment %}
+{% include gs-head.html %}
+<link rel="stylesheet" href="/css/tachyons.min.css">
+<link rel="stylesheet" href="/css/hamburgers.css">
+<link rel="stylesheet" href="/css/all.css">
+<link rel="stylesheet" href="/css/mobile.css">
+<script src="https://code.jquery.com/jquery-1.10.2.min.js"></script>
+<script src="/js/jquery-ui.min.js"></script>
+<style>
+/* the book is always on its light, cream page, whatever the reader's theme */
+:root{color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+  --bg:oklch(0.972 0.008 150); --panel:oklch(0.995 0.003 150); --fg:oklch(0.21 0.02 155); --muted:oklch(0.46 0.02 155);
+  --rule:oklch(0.885 0.012 150); --green:oklch(0.69 0.21 145); --mark:oklch(0.66 0.21 145); --green-ink:oklch(0.43 0.14 148);
+  --on-field:oklch(0.18 0.06 152); --field-ink:oklch(0.55 0.18 146); --hl:oklch(0.87 0.15 142); --wash:oklch(0.945 0.035 147);
+  color-scheme:light;
+}}
+body{color:#111}
+.booktop{position:relative;z-index:2;font-family:var(--font-body);line-height:1.5}
+.booktop .nav{padding-top:22px;padding-bottom:22px}
+.booktop a{box-shadow:none}
+{% if include.rail %}@media screen and (min-width:60em){.booktop{padding-left:4rem}}{% endif %}
+</style>
+<div class="field booktop">{% include gs-nav.html %}</div>

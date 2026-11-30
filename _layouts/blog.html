@@ -6,8 +6,15 @@
   {% include gs-nav.html %}
   <div class="pad striptitle"><div class="inner h-entry">
     {% if page.series == "newmba" %}<p class="series">From <a href="/newmba/">The NEW MBA</a></p>{% endif %}
-    {% if page.date %}<time class="dt-published" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>{% endif %}
-    <h1 class="st1 p-name">{{ page.title }}</h1>
+    {% comment %} Layouts that sit on top of this one set `shell` in their front matter to get a line above the title. {% endcomment %}
+    {% assign crumbs = page.url | remove: "index.html" | remove: ".html" | split: "/" %}
+    {% if layout.shell == "wiki" %}<p class="series crumbs">{% for crumb in crumbs offset: 1 %}{% unless forloop.last %}<a href="{% assign upto = forloop.index | plus: 1 %}{% for part in crumbs limit: upto %}{{ part | append: "/" }}{% endfor %}">{{ crumb | replace: "-", " " }}</a> / {% endunless %}{% endfor %}</p>
+    {% elsif layout.shell == "book" %}<p class="series">From <a href="/strategy/">The Strategic Independent</a></p>
+    {% elsif layout.shell == "library" %}<p class="series"><a href="/library/">Library</a></p>
+    {% elsif layout.shell == "chain" %}<p class="series"><a href="/writing/">Writing</a> / <a href="/blogchains/">Blogchains</a></p>{% endif %}
+    {% if page.date and layout.shell != "library" %}<time class="dt-published" datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>{% endif %}
+    {% assign fallback = crumbs | last | replace: "-", " " | capitalize %}
+    <h1 class="st1 p-name">{{ page.title | default: fallback }}</h1>
     {% if page.subtitle %}<p class="st2 p-summary">{{ page.subtitle }}</p>{% endif %}
   </div></div>
 </header>
@@ -21,7 +28,7 @@
   {% comment %} A few old posts have inline scripts that expect jQuery; load it only for those. {% endcomment %}
   {% if content contains '$(' or content contains 'jQuery' %}<script src="https://code.jquery.com/jquery-1.10.2.min.js"></script>{% endif %}
   {% comment %} Quotebacks and tweets are restyled as cards by /js/site.js, so their own embed scripts are dropped. {% endcomment %}
-  <article class="post-body e-content">
+  <article class="post-body e-content{% if page.wide %} wide-body{% endif %}">
 {% assign body = content
     | replace: '<script note="" src="https://cdn.jsdelivr.net/gh/Blogger-Peer-Review/quotebacks@1/quoteback.js"></script>', ''
     | replace: '<script note="REPLACE WITH REAL SCRIPT" src="https://cdn.jsdelivr.net/gh/Blogger-Peer-Review/quotebacks@1/quoteback.js"></script>', ''

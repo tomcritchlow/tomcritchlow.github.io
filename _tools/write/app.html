@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write · tomcritchlow.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+/* Layout: drafts list on the left, the text in the middle, the post as it will look on the right. */
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+.bar{background:var(--green);color:var(--on-field);display:flex;align-items:center;gap:14px;padding:10px 16px}
+.bar b{font-weight:700;letter-spacing:-.01em}
+.bar .status{font:400 12.5px/1 var(--font-mono);margin-left:auto}
+.bar button,.dialog button{font:600 14px/1 var(--font-body);border:2px solid var(--on-field);background:transparent;color:var(--on-field);border-radius:8px;padding:8px 13px;cursor:pointer}
+.bar button.primary,.dialog button.primary{background:var(--on-field);color:var(--green)}
+.bar button:disabled{opacity:.45;cursor:default}
+.bar button:focus-visible,.side button:focus-visible{outline:2px solid var(--on-field);outline-offset:2px}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,1fr);min-height:0}
+.app.nopreview{grid-template-columns:250px minmax(0,1fr)}
+.app.nopreview .preview{display:none}
+.side{border-right:1px solid var(--rule);overflow:auto;padding:12px 8px 24px;background:var(--panel)}
+.side h2{font:600 11.5px/1 var(--font-mono);color:var(--muted);margin:14px 8px 6px}
+.side button.doc{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:7px 8px;border-radius:7px;cursor:pointer}
+.side button.doc:hover{background:var(--wash)}
+.side button.doc[aria-current="true"]{background:var(--wash);box-shadow:inset 3px 0 0 var(--mark)}
+.side button.doc b{display:block;font-weight:600;font-size:14px;line-height:1.3}
+.side button.doc small{font:400 11.5px/1.4 var(--font-mono);color:var(--muted)}
+.side .new{margin:2px 8px 4px;width:calc(100% - 16px);border:1px dashed var(--rule);background:none;color:var(--green-ink);font:600 13.5px/1 var(--font-body);padding:9px;border-radius:7px;cursor:pointer}
+.edit{display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;padding:22px clamp(16px,3vw,40px) 0}
+.edit input{font:700 30px/1.15 var(--font-body);letter-spacing:-.025em;border:0;background:none;color:var(--fg);padding:0;width:100%;outline:none}
+.edit input.sub{font:400 17px/1.3 var(--font-body);letter-spacing:0;color:var(--muted);margin:6px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.edit textarea{font:400 15px/1.65 var(--font-mono);border:0;background:none;color:var(--fg);resize:none;outline:none;width:100%;min-height:0;padding:0 0 40vh;tab-size:2}
+.edit textarea.drop{background:var(--wash)}
+.edit .foot{font:400 12px/1 var(--font-mono);color:var(--muted);padding:9px 0;border-top:1px solid var(--rule);display:flex;gap:16px}
+.preview{border-left:1px solid var(--rule);min-height:0}
+.preview iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+.empty{grid-column:2/-1;display:grid;place-items:center;color:var(--muted)}
+.dialog{position:fixed;inset:0;background:oklch(0.2 0.02 155 / .5);display:grid;place-items:center;z-index:10}
+.dialog>div{background:var(--panel);border-radius:14px;padding:24px;width:min(560px,calc(100vw - 32px));display:grid;gap:14px}
+.dialog h2{margin:0;font:700 22px/1.2 var(--font-body);letter-spacing:-.02em}
+.dialog p{margin:0}
+.dialog label{display:grid;gap:4px;font:600 12px/1 var(--font-mono);color:var(--muted)}
+.dialog input{font:400 15px/1.2 var(--font-mono);padding:9px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--fg)}
+.dialog .row{display:flex;gap:10px;justify-content:flex-end}
+.dialog button{border-color:var(--fg);color:var(--fg)}
+.dialog button.primary{background:var(--green-ink);border-color:var(--green-ink);color:var(--bg)}
+.dialog pre{font:400 12px/1.5 var(--font-mono);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
+.dialog code{font-family:var(--font-mono);font-size:13px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Write</b>
+  <span class="status" id="status" aria-live="polite"></span>
+  <button type="button" id="toggle">Hide preview</button>
+  <button type="button" class="primary" id="publish" disabled>Publish…</button>
+</div>
+<div class="app" id="app">
+  <nav class="side" aria-label="Drafts and posts">
+    <button type="button" class="new" id="new">New draft</button>
+    <h2>Drafts</h2><div id="drafts"></div>
+    <h2>Latest posts</h2><div id="posts"></div>
+  </nav>
+  <div class="empty" id="empty">Pick a draft on the left, or start a new one.</div>
+  <section class="edit" id="edit" hidden>
+    <input id="title" placeholder="Title" aria-label="Title" autocomplete="off">
+    <input id="subtitle" class="sub" placeholder="Subtitle" aria-label="Subtitle" autocomplete="off">
+    <textarea id="body" aria-label="Post text, in Markdown" spellcheck="true" placeholder="Start writing. Paste or drop an image to add it."></textarea>
+    <div class="foot"><span id="words"></span><span id="file"></span></div>
+  </section>
+  <section class="preview" id="previewbox" hidden><iframe id="preview" title="Preview"></iframe></section>
+</div>
+<div class="dialog" id="dialog" hidden><div id="dialogbody"></div></div>
+
+<script>
+(function () {
+  var TOKEN = '__TOKEN__', $ = function (id) { return document.getElementById(id); };
+  var current = null, mtime = 0, dirty = false, saveTimer = 0, renderTimer = 0, renderSeq = 0, isPost = false;
+
+  function api(path, body, raw) {
+    var opt = { headers: { 'X-Token': TOKEN } };
+    if (body !== undefined) { opt.method = 'POST'; opt.body = raw ? body : JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+  }
+  function status(text) { $('status').textContent = text; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ago(t) { var d = (Date.now() / 1000 - t) / 86400; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : new Date(t * 1000).toISOString().slice(0, 10); }
+
+  function list() {
+    return api('/api/list').then(function (data) {
+      [['drafts', data.drafts], ['posts', data.posts]].forEach(function (pair) {
+        var box = $(pair[0]); box.textContent = '';
+        pair[1].forEach(function (d) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'doc';
+          b.setAttribute('aria-current', d.path === current);
+          b.innerHTML = '<b>' + esc(d.title) + '</b><small>' + d.words.toLocaleString() + ' words · ' + (pair[0] === 'drafts' ? ago(d.mtime) : d.path.slice(7, 17)) + '</small>';
+          b.addEventListener('click', function () { open(d.path); });
+          box.appendChild(b);
+        });
+      });
+    });
+  }
+
+  function open(path) {
+    return flush().then(function () { return api('/api/doc?path=' + encodeURIComponent(path)); }).then(function (doc) {
+      current = path; mtime = doc.mtime; dirty = false; isPost = path.indexOf('_posts/') === 0;
+      $('title').value = doc.title; $('subtitle').value = doc.subtitle; $('body').value = doc.body;
+      $('empty').hidden = true; $('edit').hidden = false; $('previewbox').hidden = false;
+      $('publish').disabled = isPost; $('publish').textContent = isPost ? 'Published' : 'Publish…';
+      $('file').textContent = path; status(isPost ? 'Editing a published post: changes save to the file but are not pushed' : 'Saved');
+      count(); render(); list();
+      try { localStorage.setItem('write:last', path); } catch (e) {}
+    }).catch(function (e) { status(e.message); });
+  }
+
+  function count() { var w = $('body').value.trim().split(/\s+/).filter(Boolean).length; $('words').textContent = w.toLocaleString() + ' words · ' + Math.max(1, Math.round(w / 230)) + ' min read'; }
+
+  function save() {
+    if (!current || !dirty) return Promise.resolve();
+    dirty = false; status('Saving…');
+    return api('/api/save', { path: current, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, mtime: mtime })
+      .then(function (r) { mtime = r.mtime; if (!dirty) status('Saved'); })
+      .catch(function (e) { dirty = true; status('Not saved: ' + e.message); });
+  }
+  function flush() { clearTimeout(saveTimer); return save(); }
+  function changed() { dirty = true; status('Editing…'); count(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500); }
+
+  function render() {
+    if ($('app').classList.contains('nopreview')) return;
+    var seq = ++renderSeq;
+    api('/api/render', { md: $('body').value }).then(function (r) {
+      if (seq !== renderSeq) return;
+      var frame = $('preview'), y = 0;
+      try { y = frame.contentWindow.scrollY || 0; } catch (e) {}
+      var date = isPost ? current.slice(7, 17) : new Date().toISOString().slice(0, 10);
+      frame.onload = function () { try { frame.contentWindow.scrollTo(0, y); } catch (e) {} };
+      frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        '<link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/legacy.css"></head><body>' +
+        '<header class="field strip"><div class="pad striptitle"><div class="inner"><time>' + date + '</time><h1 class="st1">' + esc($('title').value || 'Untitled') + '</h1>' +
+        ($('subtitle').value ? '<p class="st2">' + esc($('subtitle').value) + '</p>' : '') + '</div></div></header>' +
+        '<div class="spined"><main class="essay pad"><div class="post-wrap"><article class="post-body">' + r.html + '</article></div></main></div>' +
+        '<script src="/js/site.js"><\/script></body></html>';
+    }).catch(function () {});
+  }
+
+  function insert(text) {
+    var t = $('body'), a = t.selectionStart, b = t.selectionEnd;
+    t.value = t.value.slice(0, a) + text + t.value.slice(b); t.selectionStart = t.selectionEnd = a + text.length; changed();
+  }
+  function upload(file) {
+    status('Adding image…');
+    var name = file.name && file.name !== 'image.png' ? file.name : 'image.' + (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+    return api('/api/image?name=' + encodeURIComponent(name), file, true).then(function (r) { insert('\n![](' + r.path + ')\n'); }).catch(function (e) { status('Image not added: ' + e.message); });
+  }
+
+  function dialog(html) { $('dialogbody').innerHTML = html; $('dialog').hidden = false; }
+  function closeDialog() { $('dialog').hidden = true; }
+
+  function askPublish() {
+    flush().then(function () {
+      var slug = current.replace(/^.*\/(\d{4}-\d{1,2}-\d{1,2}-)?/, '').replace(/\.md$/, ''), today = new Date(); today = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      dialog('<h2>Publish “' + esc($('title').value) + '”?</h2>' +
+        '<p>This moves the draft into <code>_posts/</code>, commits it with any new images it uses, and pushes to GitHub. It is live a minute or two later, and it goes out in the RSS feed.</p>' +
+        '<label>Date<input id="pdate" value="' + today + '"></label><label>Address (the end of the URL)<input id="pslug" value="' + esc(slug) + '"></label>' +
+        '<div class="row"><button type="button" id="pcancel">Not yet</button><button type="button" class="primary" id="pgo">Publish now</button></div>');
+      $('pcancel').addEventListener('click', closeDialog);
+      $('pgo').addEventListener('click', function () {
+        var date = $('pdate').value.trim(), s = $('pslug').value.trim();
+        dialog('<h2>Publishing…</h2><p>Committing and pushing.</p>');
+        api('/api/publish', { path: current, slug: s, date: date }).then(function (r) {
+          if (r.ok) { dialog('<h2>Published</h2><p>It will be live shortly at <a href="' + r.url + '" target="_blank" rel="noopener">' + esc(r.url) + '</a></p><pre>' + esc(r.log) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Done</button></div>'); }
+          else { dialog('<h2>Not published</h2><pre>' + esc(r.log || r.error) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); }
+          $('pdone').addEventListener('click', closeDialog);
+          if (r.path) { current = null; open(r.path); } else list();
+        }).catch(function (e) { dialog('<h2>Not published</h2><pre>' + esc(e.message) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); $('pdone').addEventListener('click', closeDialog); });
+      });
+    });
+  }
+
+  ['title', 'subtitle', 'body'].forEach(function (id) { $(id).addEventListener('input', changed); });
+  $('body').addEventListener('paste', function (e) {
+    var files = [].filter.call(e.clipboardData.files || [], function (f) { return f.type.indexOf('image/') === 0; });
+    if (files.length) { e.preventDefault(); files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve()); }
+  });
+  $('body').addEventListener('dragover', function (e) { e.preventDefault(); $('body').classList.add('drop'); });
+  $('body').addEventListener('dragleave', function () { $('body').classList.remove('drop'); });
+  $('body').addEventListener('drop', function (e) {
+    $('body').classList.remove('drop');
+    var files = [].filter.call(e.dataTransfer.files || [], function (f) { return f.type.indexOf('image/') === 0; });
+    if (files.length) { e.preventDefault(); files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve()); }
+  });
+  $('body').addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
+      e.preventDefault();
+      var t = $('body'), sel = t.value.slice(t.selectionStart, t.selectionEnd), wrap = e.key === 'b' ? '**' : '*';
+      insert(e.key === 'k' ? '[' + sel + ']()' : wrap + sel + wrap);
+      if (e.key === 'k') t.selectionStart = t.selectionEnd = t.selectionEnd - 1;
+    }
+  });
+  document.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); flush(); } if (e.key === 'Escape') closeDialog(); });
+  $('toggle').addEventListener('click', function () { var off = $('app').classList.toggle('nopreview'); $('toggle').textContent = off ? 'Show preview' : 'Hide preview'; if (!off) render(); });
+  $('publish').addEventListener('click', askPublish);
+  $('new').addEventListener('click', function () {
+    dialog('<h2>New draft</h2><label>Title<input id="ntitle" placeholder="Working title"></label><div class="row"><button type="button" id="ncancel">Cancel</button><button type="button" class="primary" id="ngo">Start writing</button></div>');
+    $('ntitle').focus(); $('ncancel').addEventListener('click', closeDialog);
+    function go() { api('/api/new', { title: $('ntitle').value }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }); }
+    $('ngo').addEventListener('click', go); $('ntitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { save(); e.preventDefault(); e.returnValue = ''; } });
+
+  list().then(function () {
+    var last = decodeURIComponent(location.hash.slice(1)) || null; // a draft path after # opens that draft
+    if (!last) { try { last = localStorage.getItem('write:last'); } catch (e) {} }
+    if (last && last.indexOf('wiki/drafts/') === 0) open(last);
+  });
+})();
+</script>
+</body>
+</html>

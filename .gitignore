@@ -8,3 +8,4 @@ vendor/
 .obsidian/
 # design screenshots are regenerable
 docs/design/**/*.png
+.claude/worktrees/
