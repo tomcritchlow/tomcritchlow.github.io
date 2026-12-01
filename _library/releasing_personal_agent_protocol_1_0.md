@@ -1,6 +1,7 @@
 ---
-title: "Including link: https://sierra.ai/"
+title: "Releasing Personal Agent Protocol 1.0"
 link: "https://sierra.ai/blog/releasing-poppy"
+author: "Sierra"
 date_saved: 2026-11-30
 tags: []
 insights:

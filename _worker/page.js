@@ -45,7 +45,7 @@ footer{padding:0 14px calc(12px + env(safe-area-inset-bottom));max-width:640px;w
 <body>
 <main>
   <div class="link" id="linkbox" hidden>
-    <input id="title" placeholder="Title" aria-label="Title" autocomplete="off">
+    <input id="title" placeholder="Title (looked up when you save)" aria-label="Title" autocomplete="off">
     <div class="row"><span id="host"></span><button type="button" id="unlink">Remove link</button></div>
   </div>
   <textarea id="quote" aria-label="Quote" placeholder="Quote" hidden></textarea>
@@ -83,6 +83,9 @@ footer{padding:0 14px calc(12px + env(safe-area-inset-bottom));max-width:640px;w
     else if (u) text = text.replace(u, '').trim();
     var quoted = /^["\\u201c][\\s\\S]*["\\u201d]$/.test(text);
     if (quoted) text = text.slice(1, -1).trim();
+    // Chrome titles a shared selection "Including link: https://site/", which is not the page's title.
+    // Leave the title empty then, and the title is looked up from the page when it is saved.
+    if (/^including link:/i.test(title) || /https?:\\/\\//.test(title)) title = '';
     if (!u) { $('note').value = [title, text].filter(Boolean).join('\\n\\n'); }
     else {
       if (text && !quoted && !title) { title = text; text = ''; }
