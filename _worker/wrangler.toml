@@ -11,7 +11,7 @@ routes = [
   { pattern = "tomcritchlow.com/write/*", zone_name = "tomcritchlow.com" },
 ]
 
-# The writing app's page is the same file the local app serves.
+# The writing app's page (app.html) is bundled as text.
 rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
 
 [vars]

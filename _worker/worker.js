@@ -10,7 +10,7 @@
 // Settings (see wrangler.toml): REPO, BRANCH, ACCESS_TEAM, ACCESS_AUD.
 // Secrets (set with `wrangler secret put`): GITHUB_TOKEN (this repo only, contents read and write), ALLOWED_EMAIL.
 import PAGE from './page.js';
-import WRITE_PAGE from '../_tools/write/app.html';
+import WRITE_PAGE from './app.html';
 import { handle as write } from './write.js';
 
 const LIBRARY = '_library';

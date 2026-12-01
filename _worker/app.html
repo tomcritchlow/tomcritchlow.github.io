@@ -101,7 +101,7 @@ button{font-family:var(--font-body)}
     <h2>Drafts</h2><div id="drafts"></div>
     <h2 id="postshead">Latest posts</h2><div id="posts"></div>
   </nav>
-  <div class="empty" id="empty">Pick a draft on the left, or start a new one.</div>
+  <div class="empty" id="empty">Pick a draft on the left, or press New draft and start typing.</div>
   <section class="edit" id="edit" hidden>
     <input id="title" placeholder="Title" aria-label="Title" autocomplete="off">
     <input id="subtitle" class="sub" placeholder="Subtitle" aria-label="Subtitle" autocomplete="off">
@@ -135,8 +135,8 @@ button{font-family:var(--font-body)}
 
 <script>
 (function () {
-  // The same page runs in two places: the local app (files on this machine, saved as you type) and
-  // tomcritchlow.com/write (files on GitHub, where a save is a commit, so it saves less often).
+  // Served at tomcritchlow.com/write. Drafts are files on GitHub, so a save is a commit: the text is kept in
+  // this browser as you type and committed when you pause, leave the tab or press Cmd-S.
   var CFG = __CONFIG__, $ = function (id) { return document.getElementById(id); };
   var SAVE_AFTER = CFG.hosted ? 90000 : 1200, WATCH_EVERY = CFG.hosted ? 45000 : 3000;
   var current = null, rev = null, dirty = false, saving = false, inFlight = Promise.resolve(), saveSeq = 0, conflict = false, isPost = false;
@@ -449,7 +449,10 @@ button{font-family:var(--font-body)}
   function askPublish() {
     flush().then(function () {
       if (dirty || conflict) return status('Not published: this draft has changes that are not saved yet.');
-      var slug = current.replace(/^.*\/(\d{4}-\d{1,2}-\d{1,2}-)?/, '').replace(/\.md$/, ''), today = new Date(); today = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      if (!$('title').value.trim()) { $('title').focus(); return status('Give it a title before publishing.'); }
+      var slug = current.replace(/^.*\/(\d{4}-\d{1,2}-\d{1,2}-)?/, '').replace(/\.md$/, '');
+      if (/^untitled(-\d+)?$/.test(slug)) slug = $('title').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70); // started without a title: take the address from the title it has now
+      var today = new Date(); today = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       dialog('<h2>Publish “' + esc($('title').value) + '”?</h2>' +
         '<p>This moves the draft into <code>_posts/</code>, commits it with any new images it uses, and pushes to GitHub. It is live a minute or two later, and it goes out in the RSS feed.</p>' +
         '<label>Date<input id="pdate" value="' + today + '"></label><label>Address (the end of the URL)<input id="pslug" value="' + esc(slug) + '"></label>' +
@@ -498,11 +501,13 @@ button{font-family:var(--font-body)}
   $('showlib').addEventListener('click', function () { setPane(pane === 'library' ? 'none' : 'library'); });
   $('showprev').addEventListener('click', function () { setPane(pane === 'preview' ? 'none' : 'preview'); });
   $('publish').addEventListener('click', askPublish);
+  // A new draft opens straight away, untitled, with the cursor in the text. The title can come later.
   $('new').addEventListener('click', function () {
-    dialog('<h2>New draft</h2><label>Title<input id="ntitle" placeholder="Working title"></label><div class="row"><button type="button" id="ncancel">Cancel</button><button type="button" class="primary" id="ngo">Start writing</button></div>');
-    $('ntitle').focus(); $('ncancel').addEventListener('click', closeDialog);
-    function go() { api('/api/new', { title: $('ntitle').value, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }).catch(function (e) { status(e.message); }); }
-    $('ngo').addEventListener('click', go); $('ntitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    $('new').disabled = true; status('Starting a draft…');
+    api('/api/new', { title: '', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })
+      .then(function (r) { return open(r.path); }).then(function () { $('body').focus(); })
+      .catch(function (e) { status('Could not start a draft: ' + e.message); })
+      .then(function () { $('new').disabled = false; });
   });
 
   $('libq').addEventListener('input', function () { clearTimeout(libTimer); libTimer = setTimeout(search, 180); });

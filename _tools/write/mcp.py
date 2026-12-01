@@ -3,9 +3,9 @@
     python3 _tools/write.py --mcp
 
 Agents can read, create and edit drafts in wiki/drafts/, search the library, and save links
-and quotes into _library/. They cannot publish or push: that stays a button in the writing app.
+and quotes into _library/. They cannot publish, commit or push: publishing is a button at tomcritchlow.com/write.
 """
-import json, os, sys
+import json, sys
 
 import core
 
@@ -40,7 +40,7 @@ TOOLS = [
           'quotes_only': {'type': 'boolean', 'description': 'Only sources that have a quote.'}}),
     tool('save_to_library', 'Save a link, a quote, or both, to the library as a file in _library/. If the page was saved '
          'before, the quote and note are added to its file. The title and author are looked up from the page when left out. '
-         'Quote the source\'s words exactly. Saved items reach the site when Tom presses "Put on site" in the writing app.',
+         'Quote the source\'s words exactly. Saved items reach the site once the file is committed and pushed.',
          {'url': S, 'title': S, 'author': S, 'quote': dict(S, description='The exact words quoted, plain text.'),
           'note': dict(S, description='Tom\'s own note about it, Markdown.'), 'tags': {'type': 'array', 'items': S}}),
 ]

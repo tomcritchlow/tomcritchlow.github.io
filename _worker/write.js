@@ -1,5 +1,5 @@
-// The writing app at tomcritchlow.com/write: the same page as the local app (_tools/write/app.html),
-// with drafts read from and committed to wiki/drafts/ in the GitHub repo instead of files on a laptop.
+// The writing app at tomcritchlow.com/write. The page is app.html; these are its endpoints.
+// Drafts are read from and committed to wiki/drafts/ in the GitHub repo.
 // Every save is a commit, so the page saves when you pause rather than as you type.
 const DRAFTS = 'wiki/drafts', POSTS = '_posts', IMAGES = 'images', SITE = 'https://tomcritchlow.com';
 const FM = /^---\n([\s\S]*?)\n---\n?/;
@@ -14,7 +14,7 @@ function draftPath(path) {
   return path;
 }
 
-// ------------------------------------------------------------------ front matter (the same rules as _tools/write/core.py)
+// ------------------------------------------------------------------ front matter
 
 function unquote(v) {
   v = v.trim();
@@ -127,7 +127,7 @@ async function list(env, h) {
   if (!entries) throw fail('GitHub did not return the drafts (' + r.status + ').', 502);
   const drafts = entries.filter((e) => e.name.endsWith('.md') && e.object && typeof e.object.text === 'string').map((e) => {
     const d = readDoc(e.object.text);
-    return { path: DRAFTS + '/' + e.name, title: d.title || e.name, subtitle: d.subtitle, words: words(d.body), mtime: null };
+    return { path: DRAFTS + '/' + e.name, title: d.title || 'Untitled', subtitle: d.subtitle, words: words(d.body), mtime: null };
   }).sort((a, b) => (a.path < b.path ? 1 : -1)); // file names start with the date, so this is newest first
   return { drafts, posts: [], branch: env.BRANCH };
 }
@@ -146,11 +146,11 @@ async function save(env, h, data) {
 const validDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : new Date().toISOString().slice(0, 10));
 
 async function create(env, h, data) {
-  const title = (data.title || 'Untitled').trim(), stem = validDate(data.date) + '-' + slugify(title);
+  const title = (data.title || '').trim(), stem = validDate(data.date) + '-' + slugify(title);
   for (let n = 1; n <= 8; n++) {
     const path = DRAFTS + '/' + stem + (n > 1 ? '-' + n : '') + '.md';
     if (await h.github(env, 'GET', path)) continue;
-    await h.github(env, 'PUT', path, { message: 'Draft: start ' + title, content: h.utf8ToB64(writeDoc({ title, subtitle: '', extra: ['layout: blog'], body: '' })) });
+    await h.github(env, 'PUT', path, { message: 'Draft: start ' + (title || 'an untitled draft'), content: h.utf8ToB64(writeDoc({ title, subtitle: '', extra: ['layout: blog'], body: '' })) });
     return { path };
   }
   throw fail('Could not find a free file name.', 500);

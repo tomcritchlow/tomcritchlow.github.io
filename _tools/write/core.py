@@ -1,39 +1,15 @@
-"""Everything the writing app and its MCP server do to files: drafts, the library, publishing.
+"""The file work behind the MCP server: drafts and the library, in this checkout.
 
-All of it is plain file work in this repo. Drafts are Markdown files in wiki/drafts/, saved
-links and quotes are Markdown files in _library/, and nothing reaches the site until a
-commit is pushed (publish() for a post, sync_library() for saved links).
+Drafts are Markdown files in wiki/drafts/, saved links and quotes are Markdown files in _library/.
+Nothing here commits or pushes. (The writing app at tomcritchlow.com/write and the capture page at
+/save do the same work through GitHub; see _worker/.)
 """
-import datetime, html, json, os, re, subprocess, sys, urllib.request
+import datetime, html, json, os, re, urllib.request
 from urllib.parse import urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DRAFTS, POSTS, IMAGES, LIBRARY, CITED = 'wiki/drafts', '_posts', 'images', '_library', '_data/cited.yml'
 FM = re.compile(r'\A---\n(.*?)\n---\n?', re.S)
-
-
-def git(*args):
-    p = subprocess.run(['git', *args], cwd=ROOT, capture_output=True, text=True)
-    return p.returncode, (p.stdout + p.stderr).strip()
-
-
-# Saves from the phone are committed straight to GitHub, so this machine can be behind. Anything
-# not yet committed here is set aside and put back around the pull.
-PULL = ('pull', '--rebase', '--autostash', 'origin', 'master')
-
-
-def pull():
-    """Bring in what was saved elsewhere. Quietly does nothing off master or offline."""
-    if branch() != 'master':
-        return False
-    code, out = git(*PULL)
-    if code:
-        git('rebase', '--abort')
-    return code == 0
-
-
-def branch():
-    return git('rev-parse', '--abbrev-ref', 'HEAD')[1]
 
 
 def today():
@@ -125,14 +101,14 @@ def listing(folder, limit=None):
             title, subtitle, _, body = read_doc(full)
         except (OSError, UnicodeDecodeError):
             continue
-        out.append({'path': folder + '/' + name, 'title': title or name, 'subtitle': subtitle,
+        out.append({'path': folder + '/' + name, 'title': title or 'Untitled', 'subtitle': subtitle,
                     'words': len(body.split()), 'mtime': os.path.getmtime(full)})
     out.sort(key=lambda d: d['mtime' if folder == DRAFTS else 'path'], reverse=True)
     return out[:limit] if limit else out
 
 
 def new_draft(title, subtitle='', body=''):
-    title = (title or 'Untitled').strip()
+    title = (title or '').strip()  # a draft can start without a title; its file is then named "untitled"
     stem = today() + '-' + slugify(title)
     path, n = '%s/%s.md' % (DRAFTS, stem), 1
     while os.path.exists(os.path.join(ROOT, path)):
@@ -149,58 +125,6 @@ def save_doc(path, title=None, subtitle=None, body=None, drafts_only=False):
     write_doc(full, old_title if title is None else title, old_subtitle if subtitle is None else subtitle,
               extra, old_body if body is None else body)
     return os.path.getmtime(full)
-
-
-def refresh_cited():
-    """Re-run the library extraction so _data/cited.yml matches the posts. Best effort."""
-    try:
-        subprocess.run([sys.executable, os.path.join(ROOT, '_tools/extract-library.py')], cwd=ROOT,
-                       capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return bool(git('status', '--porcelain', '--', CITED)[1])
-
-
-def publish(path, slug, date):
-    src = safe(path, drafts_only=True)
-    path = rel(src)
-    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date) or not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', slug):
-        return {'ok': False, 'log': 'The date must look like 2026-01-31 and the address may only use a-z, 0-9 and hyphens.'}
-    if branch() != 'master':
-        return {'ok': False, 'log': 'The repo is on branch "%s". Switch to master before publishing.' % branch()}
-    dest_rel = '%s/%s-%s.md' % (POSTS, date, slug)
-    dest = os.path.join(ROOT, dest_rel)
-    if os.path.exists(dest):
-        return {'ok': False, 'log': dest_rel + ' already exists.'}
-    title, subtitle, extra, body = read_doc(src)
-    if not title.strip() or not body.strip():
-        return {'ok': False, 'log': 'A post needs a title and some text.'}
-    log, paths = [], [dest_rel]
-    tracked = git('ls-files', '--error-unmatch', path)[0] == 0
-    if tracked:
-        code, out = git('mv', path, dest_rel)
-        if code:
-            return {'ok': False, 'log': out}
-        paths.append(path)
-    else:
-        os.replace(src, dest)
-    write_doc(dest, title, subtitle, extra, body)
-    for img in sorted(set(re.findall(r'/(images/[^\s)"\'>]+)', body))):
-        if os.path.isfile(os.path.join(ROOT, img)) and git('status', '--porcelain', '--', img)[1]:
-            paths.append(img)
-    if refresh_cited():  # the new post's links and quotes join the library in the same commit
-        paths.append(CITED)
-    present = [p for p in paths if os.path.exists(os.path.join(ROOT, p))]  # a moved draft's old path is gone
-    for step in (('add', '--', *present), ('commit', '-m', 'Publish: ' + title, '--', *paths), PULL, ('push', 'origin', 'master')):
-        code, out = git(*step)
-        log.append('$ git ' + ' '.join(step[:2]) + '\n' + out)
-        if code:
-            if step is PULL:
-                git('rebase', '--abort')
-            return {'ok': False, 'path': dest_rel, 'log': '\n\n'.join(log) +
-                    '\n\nThe post is now at ' + dest_rel + ' but this step failed, so it is not live yet.'}
-    y, m, d = date.split('-')
-    return {'ok': True, 'path': dest_rel, 'url': 'https://tomcritchlow.com/%s/%s/%s/%s/' % (y, m, d, slug), 'log': '\n\n'.join(log)}
 
 
 # ------------------------------------------------------------------------- library
@@ -459,29 +383,3 @@ def save_to_library(url='', title='', author='', quote='', note='', tags=None):
         head += ['insights:', ' - ' + q(quote)]
     write_text(os.path.join(ROOT, path), '---\n' + '\n'.join(head) + '\n---\n' + ('\n' + note + '\n' if note else ''))
     return {'path': path, 'created': True, 'added': ['quote'] if quote else [], 'title': title}
-
-
-def library_pending():
-    """Library files that are new or changed and not yet pushed to the site."""
-    out = git('status', '--porcelain', '--untracked-files=all', '--', LIBRARY)[1]
-    return [l.split(None, 1)[1].strip('"') for l in out.split('\n') if l.strip()]
-
-
-def sync_library():
-    """Commit the new and changed library files and push them, so they show on the site."""
-    if branch() != 'master':
-        return {'ok': False, 'log': 'The repo is on branch "%s". Switch to master first.' % branch()}
-    pending = library_pending()
-    if not pending:
-        return {'ok': True, 'log': 'Nothing new to put on the site.', 'count': 0}
-    paths = [LIBRARY] + ([CITED] if refresh_cited() else [])
-    log = []
-    message = 'Library: save %d item%s' % (len(pending), '' if len(pending) == 1 else 's')
-    for step in (('add', '--', *paths), ('commit', '-m', message, '--', *paths), PULL, ('push', 'origin', 'master')):
-        code, out = git(*step)
-        log.append('$ git ' + ' '.join(step[:2]) + '\n' + out)
-        if code:
-            if step is PULL:
-                git('rebase', '--abort')
-            return {'ok': False, 'log': '\n\n'.join(log) + '\n\nThe files are saved, but this step failed, so they are not on the site yet.'}
-    return {'ok': True, 'log': '\n\n'.join(log), 'count': len(pending)}
