@@ -1,60 +1,8 @@
 ---
+permalink: /library.json
 ---
-{% assign bookshelf  = site.pages | where_exp:"item", "item.path contains 'books-read'" | first %}
-{% assign bookshelf2  = site.pages | where_exp:"item", "item.path contains 'stories-about-consultants'" | first %}
-{% assign bookshelf3  = site.pages | where_exp:"item", "item.path contains '7bks-maths-books'" | first %}
-{
-  "name": "Tom's Library",
-  "url": "https://tomcritchlow.com/wiki/books/books-read",
-  "bio": "A running list of books I've read...",
-  "lists":[
-    {
-    "name": "Books Read",
-    "url": "https://tomcritchlow.com/wiki/books/books-read/",
-    "books":
-          [{% for book in bookshelf.books %}{
-        "title": {{book.title | jsonify}},
-        "id": {{book.id | jsonify}},
-        "author": {{ book.author | jsonify}},
-        "link": {{ book.link | jsonify}},
-        "image": {{ book.image | jsonify}},
-        "date_finished": {{ book.date_finished | jsonify}},
-        "notes": {{ book.notes | jsonify}}
-      }{% unless forloop.last %},{% endunless %}{% endfor %}]
-    },
-    {
-      "name": "Stories About Consultants",
-      "url": "https://tomcritchlow.com/wiki/books/stories-about-consultants/",
-      "books":
-            [{% for book in bookshelf2.books %}{
-          "title": {{book.title | jsonify}},
-          "id": {{book.id | jsonify}},
-          "author": {{ book.author | jsonify}},
-          "link": {{ book.link | jsonify}},
-          "image": {{ book.image | jsonify}},
-          "date_finished": {{ book.date_finished | jsonify}},
-          "notes": {{ book.notes | jsonify}}
-        }{% unless forloop.last %},{% endunless %}{% endfor %}]
-      },
-      {
-        "name": "My Favourite Maths Books",
-        "url": "https://tomcritchlow.com/wiki/books/7bks-maths-books/",
-        "books":
-              [{% for book in bookshelf3.books %}{
-            "title": {{book.title | jsonify}},
-            "id": {{book.id | jsonify}},
-            "author": {{ book.author | jsonify}},
-            "link": {{ book.link | jsonify}},
-            "image": {{ book.image | jsonify}},
-            "date_finished": {{ book.date_finished | jsonify}},
-            "notes": {{ book.notes | jsonify}}
-          }{% unless forloop.last %},{% endunless %}{% endfor %}]
-        }      
-  ],
-  "following":[
-    {"url": "https://www.dustinsenos.com/books/library.json"},
-    {"url": "https://benjamincongdon.me/books/index.json"},
-    {"url": "https://zylstra.org/opml/books/books.opml"}
-  ]
-  }
-  
+{% comment %} The library as data, for the writing app at /write: saved items first, then sources cited in posts.
+s slug of a saved item, t title, u link, a author, d date, g tags, q quotes, n my note, c how many posts cite it. {% endcomment %}
+{% assign none = "" | split: "" %}[{"v":1}{% for item in site.library %}{% unless item.tags contains "microblog" or item.link contains "micro.blog" %}{% assign slug = item.path | split: "/" | last | remove: ".md" %}
+,{"s":{{ slug | jsonify }},"t":{{ item.title | jsonify }},"u":{{ item.link | default: "" | jsonify }},"a":{{ item.author | default: "" | jsonify }},"d":{{ item.date_saved | date: "%Y-%m-%d" | jsonify }},"g":{{ item.tags | default: none | jsonify }},"q":{{ item.insights | default: none | jsonify }},"n":{{ item.content | strip_html | strip | truncate: 600 | jsonify }}}{% endunless %}{% endfor %}{% for s in site.data.cited %}{% unless s.saved %}
+,{"t":{{ s.title | jsonify }},"u":{{ s.url | jsonify }},"a":{{ s.author_name | default: s.author | jsonify }},"d":{{ s.last_cited | jsonify }},"q":{{ s.quotes | map: "text" | jsonify }},"c":{{ s.cites }}{% if s.short or s.profile or s.indirect %},"x":1{% endif %}}{% endunless %}{% endfor %}]

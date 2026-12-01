@@ -91,7 +91,7 @@ button{font-family:var(--font-body)}
   <nav class="side" aria-label="Drafts and posts">
     <button type="button" class="new" id="new">New draft</button>
     <h2>Drafts</h2><div id="drafts"></div>
-    <h2>Latest posts</h2><div id="posts"></div>
+    <h2 id="postshead">Latest posts</h2><div id="posts"></div>
   </nav>
   <div class="empty" id="empty">Pick a draft on the left, or start a new one.</div>
   <section class="edit" id="edit" hidden>
@@ -126,17 +126,21 @@ button{font-family:var(--font-body)}
 
 <script>
 (function () {
-  var TOKEN = '__TOKEN__', $ = function (id) { return document.getElementById(id); };
-  var current = null, mtime = 0, dirty = false, saving = false, inFlight = Promise.resolve(), saveSeq = 0, conflict = false, isPost = false;
+  // The same page runs in two places: the local app (files on this machine, saved as you type) and
+  // tomcritchlow.com/write (files on GitHub, where a save is a commit, so it saves less often).
+  var CFG = __CONFIG__, $ = function (id) { return document.getElementById(id); };
+  var SAVE_AFTER = CFG.hosted ? 90000 : 1200, WATCH_EVERY = CFG.hosted ? 45000 : 3000;
+  var current = null, rev = null, dirty = false, saving = false, inFlight = Promise.resolve(), saveSeq = 0, conflict = false, isPost = false;
   var saveTimer = 0, renderTimer = 0, renderSeq = 0, libTimer = 0, libSeq = 0, pane = 'none', items = [];
 
   function api(path, body, raw) {
-    var opt = { headers: { 'X-Token': TOKEN } };
+    var opt = { headers: { 'X-Token': CFG.token } }; path = CFG.base + path;
     if (body !== undefined) { opt.method = 'POST'; opt.body = raw ? body : JSON.stringify(body); }
     return fetch(path, opt).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.code = r.status; throw e; } return j; });
     });
   }
+  var SAVED = CFG.hosted ? 'Saved to GitHub' : 'Saved';
   function status(text) { $('status').textContent = text; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ago(t) { var d = (Date.now() / 1000 - t) / 86400; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : new Date(t * 1000).toISOString().slice(0, 10); }
@@ -146,12 +150,13 @@ button{font-family:var(--font-body)}
   // ---------------------------------------------------------------- drafts
   function list() {
     return api('/api/list').then(function (data) {
+      $('postshead').hidden = !data.posts.length;
       [['drafts', data.drafts], ['posts', data.posts]].forEach(function (pair) {
         var box = $(pair[0]); box.textContent = '';
         pair[1].forEach(function (d) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'doc';
           b.setAttribute('aria-current', d.path === current);
-          b.innerHTML = '<b>' + esc(d.title) + '</b><small>' + d.words.toLocaleString() + ' words · ' + (pair[0] === 'drafts' ? ago(d.mtime) : d.path.slice(7, 17)) + '</small>';
+          b.innerHTML = '<b>' + esc(d.title) + '</b><small>' + d.words.toLocaleString() + ' words · ' + (pair[0] !== 'drafts' ? d.path.slice(7, 17) : d.mtime ? ago(d.mtime) : (/\d{4}-\d\d-\d\d/.exec(d.path) || [''])[0]) + '</small>';
           b.addEventListener('click', function () { open(d.path); });
           box.appendChild(b);
         });
@@ -166,11 +171,11 @@ button{font-family:var(--font-body)}
       if (current && dirty && path !== current) throw new Error('Not switched: this draft has changes that could not be saved yet.');
       return api('/api/doc?path=' + encodeURIComponent(path));
     }).then(function (doc) {
-      current = path; mtime = doc.mtime; dirty = false; conflict = false; isPost = path.indexOf('_posts/') === 0;
+      current = path; rev = doc.rev; dirty = false; conflict = false; isPost = path.indexOf('_posts/') === 0;
       show(doc);
       $('empty').hidden = true; $('edit').hidden = false;
       $('publish').disabled = isPost; $('publish').textContent = isPost ? 'Published' : 'Publish…';
-      $('file').textContent = path; status(isPost ? 'Editing a published post: changes save to the file but are not pushed' : 'Saved');
+      $('file').textContent = path; status(isPost ? 'Editing a published post: changes save to the file but are not pushed' : SAVED);
       list(); store('write:last', path); recover(doc); if (pane === 'library') search();
     }).catch(function (e) { status(e.message); });
   }
@@ -192,26 +197,26 @@ button{font-family:var(--font-body)}
     if (!current || !dirty || saving || (conflict && !force)) return Promise.resolve();
     dirty = false; saving = true; saveSeq++; status('Saving…');
     var path = current;
-    return inFlight = api('/api/save', { path: path, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, mtime: mtime, force: !!force })
+    return inFlight = api('/api/save', { path: path, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, rev: rev, force: !!force })
       .then(function (r) {
         saving = false; saveSeq++;
         if (path !== current) return;
-        mtime = r.mtime; conflict = false;
-        if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); } else { status('Saved'); store('write:backup', null); }
+        rev = r.rev; conflict = false;
+        if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(save, SAVE_AFTER); } else { status(SAVED); store('write:backup', null); }
       })
       .catch(function (e) {
         saving = false; saveSeq++; dirty = true;
         if (e.code === 409) return askConflict();
-        if (e.code === 403) return status('Not saved: the app was restarted. Reload this page; your text is kept and will be offered back.');
+        if (e.code === 403 || (CFG.hosted && !e.code)) return status(CFG.hosted ? 'Not saved: you may be signed out or offline. Your text is kept in this browser; reload the page to sign in and it will be offered back.' : 'Not saved: the app was restarted. Reload this page; your text is kept and will be offered back.');
         status(e.code ? 'Not saved: ' + e.message : 'Not saved: the app is not answering. Your text is kept; start it again with python3 _tools/write.py');
         clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000);
       });
   }
   function flush() { clearTimeout(saveTimer); return inFlight.then(function () { return save(); }); }
   function changed() {
-    dirty = true; count(); if (!conflict) status('Editing…');
+    dirty = true; count(); if (!conflict) status(CFG.hosted ? 'Unsaved changes, kept in this browser. Saves to GitHub when you pause, or press ⌘S' : 'Editing…');
     store('write:backup', JSON.stringify({ path: current, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, t: Date.now() }));
-    clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500);
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, SAVE_AFTER); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500);
   }
 
   // Another tool or an agent may edit the same file. With no unsaved typing here, take their version quietly; otherwise ask.
@@ -219,7 +224,7 @@ button{font-family:var(--font-body)}
     var path = current, t = $('body'), a = t.selectionStart, b = t.selectionEnd, top = t.scrollTop;
     return api('/api/doc?path=' + encodeURIComponent(path)).then(function (doc) {
       if (path !== current) return;
-      mtime = doc.mtime; dirty = false; conflict = false; show(doc);
+      rev = doc.rev; dirty = false; conflict = false; show(doc);
       t.selectionStart = Math.min(a, t.value.length); t.selectionEnd = Math.min(b, t.value.length); t.scrollTop = top;
       store('write:backup', null); status('Updated: the file was changed outside the app'); list();
     });
@@ -235,7 +240,7 @@ button{font-family:var(--font-body)}
     if (!current || document.hidden || saving || conflict) return;
     var path = current, seq = saveSeq;
     api('/api/stat?path=' + encodeURIComponent(path)).then(function (r) {
-      if (path !== current || seq !== saveSeq || saving || r.mtime <= mtime + 0.001) return;
+      if (path !== current || seq !== saveSeq || saving || r.rev === rev) return;
       if (dirty) askConflict(); else reload();
     }).catch(function () {});
   }
@@ -249,10 +254,20 @@ button{font-family:var(--font-body)}
     if (name === 'library') { search(true); $('libq').focus(); }
   }
 
+  // Locally the server renders with the site's own Markdown engine. On the web the browser does it, which is close but not identical.
+  var md = null;
+  function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  function markdown(text) {
+    if (!CFG.hosted) return api('/api/render', { md: text });
+    md = md || script('https://cdnjs.cloudflare.com/ajax/libs/markdown-it/13.0.2/markdown-it.min.js')
+      .then(function () { return script('https://cdn.jsdelivr.net/npm/markdown-it-footnote@3.0.3/dist/markdown-it-footnote.min.js'); })
+      .then(function () { return window.markdownit({ html: true, linkify: true, typographer: true }).use(window.markdownitFootnote); });
+    return md.then(function (m) { return { html: m.render(text) }; }, function () { md = null; return { html: '<p><em>The preview could not load. Your text is not affected.</em></p>' }; });
+  }
   function render() {
     if (pane !== 'preview' || !current) return;
     var seq = ++renderSeq;
-    api('/api/render', { md: $('body').value }).then(function (r) {
+    markdown($('body').value).then(function (r) {
       if (seq !== renderSeq) return;
       var frame = $('preview'), y = 0;
       try { y = frame.contentWindow.scrollY || 0; } catch (e) {}
@@ -377,7 +392,7 @@ button{font-family:var(--font-body)}
           if (r.ok) { dialog('<h2>Published</h2><p>It will be live shortly at <a href="' + r.url + '" target="_blank" rel="noopener">' + esc(r.url) + '</a></p><pre>' + esc(r.log) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Done</button></div>'); }
           else { dialog('<h2>Not published</h2><pre>' + esc(r.log || r.error) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); }
           $('pdone').addEventListener('click', closeDialog);
-          if (r.path) { current = null; open(r.path); } else list();
+          if (r.path) { current = null; open(r.path); } else { if (r.ok) { current = null; dirty = false; store('write:last', null); $('edit').hidden = true; $('empty').hidden = false; $('publish').disabled = true; } list(); }
         }).catch(function (e) { dialog('<h2>Not published</h2><pre>' + esc(e.message) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); $('pdone').addEventListener('click', closeDialog); });
       });
     });
@@ -407,7 +422,7 @@ button{font-family:var(--font-body)}
   $('new').addEventListener('click', function () {
     dialog('<h2>New draft</h2><label>Title<input id="ntitle" placeholder="Working title"></label><div class="row"><button type="button" id="ncancel">Cancel</button><button type="button" class="primary" id="ngo">Start writing</button></div>');
     $('ntitle').focus(); $('ncancel').addEventListener('click', closeDialog);
-    function go() { api('/api/new', { title: $('ntitle').value }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }).catch(function (e) { status(e.message); }); }
+    function go() { api('/api/new', { title: $('ntitle').value, date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }).catch(function (e) { status(e.message); }); }
     $('ngo').addEventListener('click', go); $('ntitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
   });
 
@@ -430,7 +445,8 @@ button{font-family:var(--font-body)}
 
   window.addEventListener('beforeunload', function (e) { if (dirty) { save(); e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('focus', watch);
-  setInterval(watch, 3000);
+  setInterval(watch, WATCH_EVERY);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && CFG.hosted) flush(); }); // leaving the tab: commit what is there
 
   list().then(function () {
     var last = decodeURIComponent(location.hash.slice(1)) || null; // a draft path after # opens that draft

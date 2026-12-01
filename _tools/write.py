@@ -69,7 +69,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url = urlparse(self.path)
         q = lambda name: parse_qs(url.query).get(name, [''])[0]
         if url.path == '/':
-            page = open(os.path.join(ROOT, '_tools/write/app.html'), encoding='utf-8').read().replace('__TOKEN__', TOKEN)
+            page = open(os.path.join(ROOT, '_tools/write/app.html'), encoding='utf-8').read().replace('__CONFIG__', json.dumps({'base': '', 'token': TOKEN, 'hosted': False}))
             return self.send(200, page, 'text/html')
         if url.path.startswith('/api/'):
             if self.headers.get('X-Token') != TOKEN:
@@ -80,9 +80,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if url.path == '/api/doc':
                     full = core.safe(q('path'))
                     title, subtitle, _, body = core.read_doc(full)
-                    return self.send(200, {'title': title, 'subtitle': subtitle, 'body': body, 'mtime': os.path.getmtime(full)})
+                    return self.send(200, {'title': title, 'subtitle': subtitle, 'body': body, 'rev': os.path.getmtime(full)})
                 if url.path == '/api/stat':
-                    return self.send(200, {'mtime': os.path.getmtime(core.safe(q('path')))})
+                    return self.send(200, {'rev': os.path.getmtime(core.safe(q('path')))})
                 if url.path == '/api/library':
                     if q('fresh') == '1':
                         core.pull()
@@ -133,9 +133,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, {'html': RENDER.render(data.get('md', ''))})
             if url.path == '/api/save':
                 full = core.safe(data['path'])
-                if not data.get('force') and data.get('mtime') and os.path.getmtime(full) > data['mtime'] + 0.001:
+                if not data.get('force') and data.get('rev') and abs(os.path.getmtime(full) - data['rev']) > 0.001:
                     return self.send(409, {'error': 'changed on disk'})
-                return self.send(200, {'ok': True, 'mtime': core.save_doc(data['path'], data.get('title', ''), data.get('subtitle', ''), data.get('body', ''))})
+                return self.send(200, {'ok': True, 'rev': core.save_doc(data['path'], data.get('title', ''), data.get('subtitle', ''), data.get('body', ''))})
             if url.path == '/api/new':
                 return self.send(200, {'path': core.new_draft(data.get('title'))})
             if url.path == '/api/publish':

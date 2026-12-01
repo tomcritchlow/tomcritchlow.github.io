@@ -7,7 +7,12 @@ workers_dev = false
 routes = [
   { pattern = "tomcritchlow.com/save", zone_name = "tomcritchlow.com" },
   { pattern = "tomcritchlow.com/save/*", zone_name = "tomcritchlow.com" },
+  { pattern = "tomcritchlow.com/write", zone_name = "tomcritchlow.com" },
+  { pattern = "tomcritchlow.com/write/*", zone_name = "tomcritchlow.com" },
 ]
+
+# The writing app's page is the same file the local app serves.
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
 
 [vars]
 REPO = "tomcritchlow/tomcritchlow.github.io"

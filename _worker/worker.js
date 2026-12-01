@@ -1,6 +1,6 @@
 // Save links, quotes and notes to the library from a phone.
 //
-// Runs as a Cloudflare Worker on tomcritchlow.com/save and /save/*. It serves one small page (page.js) and one
+// Runs as a Cloudflare Worker on tomcritchlow.com/save and /write (see write.js for the writing app). It serves one small page (page.js) and one
 // endpoint that commits a Markdown file to _library/ in the site's GitHub repo. It stores nothing itself.
 //
 // Who can use it: Cloudflare Access sits in front of /save* and only lets one email address sign in.
@@ -10,6 +10,8 @@
 // Settings (see wrangler.toml): REPO, BRANCH, ACCESS_TEAM, ACCESS_AUD.
 // Secrets (set with `wrangler secret put`): GITHUB_TOKEN (this repo only, contents read and write), ALLOWED_EMAIL.
 import PAGE from './page.js';
+import WRITE_PAGE from '../_tools/write/app.html';
+import { handle as write } from './write.js';
 
 const LIBRARY = '_library';
 let keys = { at: 0, byId: {} };
@@ -18,8 +20,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/save') return Response.redirect(url.origin + '/save/' + url.search, 302);
+    if (url.pathname === '/write/') return Response.redirect(url.origin + '/write' + url.search, 302);
     const who = await signedIn(request, env);
     if (!who.ok) return text('Not signed in: ' + who.why, 403);
+    if (url.pathname === '/write' || url.pathname.startsWith('/write/')) {
+      return write(request, env, url, WRITE_PAGE, { github, utf8ToB64, b64ToUtf8, pageDetails, saveToLibrary: save });
+    }
     if (request.method === 'GET' && url.pathname === '/save/') {
       return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' } });
     }
@@ -171,7 +177,7 @@ async function github(env, method, path, body) {
     body: body ? JSON.stringify(Object.assign({ branch: env.BRANCH }, body)) : undefined,
   });
   if (method === 'GET' && r.status === 404) return null;
-  if (!r.ok) throw fail('GitHub said ' + r.status + (r.status === 401 || r.status === 403 ? ' (check the token)' : ''), 502);
+  if (!r.ok) throw fail(r.status === 409 ? 'changed on GitHub' : 'GitHub said ' + r.status + (r.status === 401 || r.status === 403 ? ' (check the token)' : ''), r.status === 409 ? 409 : 502);
   return r.json();
 }
 
