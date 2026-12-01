@@ -6,8 +6,6 @@ layout: blog
 
 What is happening to knowledge work?
 
-Testing.
-
 Much like the rest of society, office work no longer has anything to do with the office. We have moved from a physical office to a virtual office - the logic of work was once calendar days and is now an always on stream of notifications.
 
 Space has become a space of flows:
