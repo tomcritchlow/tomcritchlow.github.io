@@ -1,0 +1,24 @@
+---
+permalink: /library/feed.xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="/feed.xsl" type="text/xsl"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Tom Critchlow's library</title>
+    <description>Links, quotes and notes, as Tom Critchlow saves them.</description>
+    <link>https://tomcritchlow.com/library/</link>
+    <atom:link href="https://tomcritchlow.com/library/feed.xml" rel="self" type="application/rss+xml" />
+    {% assign items = site.library | sort: "date_saved" | reverse %}{% assign n = 0 %}
+    {% for item in items %}{% if n < 40 %}{% unless item.tags contains "microblog" or item.link contains "micro.blog" %}{% assign n = n | plus: 1 %}
+    {% capture body %}{% for insight in item.insights %}<blockquote>{{ insight | escape | newline_to_br }}</blockquote>{% endfor %}{{ item.content }}{% if item.link and item.link != "" %}<p><a href="{{ item.link }}">{{ item.link | escape }}</a>{% if item.author and item.author != "" %} · {{ item.author | escape }}{% endif %}</p>{% endif %}{% endcapture %}
+    <item>
+      <title>{{ item.title | xml_escape }}</title>
+      <description>{{ body | xml_escape }}</description>
+      <pubDate>{{ item.date_saved | date: "%a, %d %b %Y 12:00:00 +0000" }}</pubDate>
+      <link>{% if item.link and item.link != "" %}{{ item.link | xml_escape }}{% else %}https://tomcritchlow.com{{ item.url }}{% endif %}</link>
+      <guid isPermaLink="true">https://tomcritchlow.com{{ item.url }}</guid>
+    </item>
+    {% endunless %}{% endif %}{% endfor %}
+  </channel>
+</rss>

@@ -455,21 +455,15 @@
   /* ---------- library: search, views and site filters over the server-rendered list ---------- */
   function library(list) {
     var items = [].slice.call(list.children), q = document.getElementById('libq'), count = document.getElementById('libcount'),
-        chips = document.getElementById('libchips'), sites = document.getElementById('libsites'), none = document.getElementById('libnone'),
-        view = 'all', site = '', text = [];
-    // book dates are typed by hand (8/25/19, 05/20/2019); turn them into 2019-08-25 so everything sorts together
-    items.forEach(function (li) {
-      var m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(li.dataset.d || '');
-      if (m) li.dataset.d = (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
-      else if (!/^\d{4}-\d\d-\d\d/.test(li.dataset.d || '')) li.dataset.d = li.dataset.k === 'book' && /progress/i.test(li.dataset.d) ? '9999' : '';
-    });
-    // newest first across the three sources
+        chips = document.getElementById('libchips'), none = document.getElementById('libnone'),
+        view = 'feed', text = [];
+    // newest first across what was saved and what was cited
     items.sort(function (a, b) { return a.dataset.d < b.dataset.d ? 1 : a.dataset.d > b.dataset.d ? -1 : 0; }).forEach(function (li) { list.appendChild(li); });
     var tests = {
-      all: function () { return true; },
-      multi: function (d) { return +d.n > 1; },
-      saved: function (d) { return 'saved' in d; },
-      pile: function (d) { return d.k === 'saved'; }
+      feed: function (d) { return 'saved' in d || d.k === 'note'; }, // the default: what was saved by hand
+      quote: function (d) { return 'q' in d; },
+      cited: function (d) { return +d.n > 0; },
+      all: function () { return true; }
     };
     function inView(li, v) { var d = li.dataset; return tests[v] ? tests[v](d) : d.k === v; }
     function apply() {
@@ -477,8 +471,9 @@
       words = words.filter(function (w) { if (w.indexOf('tag:') === 0) { tag = w.slice(4); return false; } return true; });
       var searching = words.length > 0 || tag !== '';
       list.classList.toggle('searching', searching);
+      var v = searching && view === 'feed' ? 'all' : view; // a search from the feed looks through everything
       items.forEach(function (li, i) {
-        var ok = inView(li, view) && (!site || li.dataset.site === site) && (searching || !('x' in li.dataset));
+        var ok = inView(li, v) && (searching || !('x' in li.dataset));
         if (ok && tag) ok = (' ' + (li.dataset.t || '') + ' ').indexOf(' ' + tag + ' ') > -1;
         if (ok && words.length) {
           if (text[i] === undefined) text[i] = li.textContent.toLowerCase();
@@ -495,15 +490,6 @@
       b.addEventListener('click', function () {
         view = b.dataset.view; [].forEach.call(chips.children, function (o) { o.setAttribute('aria-pressed', o === b); }); apply();
       });
-    });
-    var tally = {};
-    items.forEach(function (li) { var s = li.dataset.site; if (s && s !== 'book' && !('x' in li.dataset)) tally[s] = (tally[s] || 0) + 1; });
-    Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; }).slice(0, 14).forEach(function (s) {
-      var b = el('button', null, s); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.appendChild(el('span', null, tally[s]));
-      b.addEventListener('click', function () {
-        site = site === s ? '' : s; [].forEach.call(sites.children, function (o) { o.setAttribute('aria-pressed', o === b && site === s); }); apply();
-      });
-      sites.appendChild(b);
     });
     var timer; q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 90); });
     var start = new URLSearchParams(location.search); q.value = start.get('q') || start.get('query') || '';

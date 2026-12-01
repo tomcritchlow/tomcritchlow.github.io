@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/css/site.css">
 <link rel="icon" href="/images/favicon.png">
 <link rel="alternate" type="application/rss+xml" title="RSS Feed for tomcritchlow.com" href="/feed.xml">
+{% if page.feed %}<link rel="alternate" type="application/rss+xml" title="{{ page.title | escape }}: RSS" href="{{ page.feed }}">{% endif %}
 <meta property="og:site_name" content="Tom Critchlow">
 <meta property="og:type" content="{% if page.date %}article{% else %}website{% endif %}">
 <meta property="og:url" content="https://tomcritchlow.com{{ page.url | replace: 'index.html', '' }}">

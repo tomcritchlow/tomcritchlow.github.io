@@ -1,95 +1,80 @@
 ---
 title: Library
-subtitle: Everything I've read, quoted and linked.
+subtitle: Links, quotes and notes, as I save them.
+feed: /library/feed.xml
 ---
 {% include gs-head.html %}
 {% comment %}
-  Three sources, one list:
+  A feed from two sources:
+  - _library/*.md: links, quotes and notes saved by hand (from the phone or the writing app). This is what shows by default.
   - _data/cited.yml: every outside link, Quoteback and tweet in the posts. Generated; rebuild with `python3 _tools/extract-library.py`.
-  - _library/*.md: things saved by hand.
-  - the books list in wiki/books/books-read.md.
-  The list is plain HTML; /js/site.js adds search, the filters and date order.
+  The list is plain HTML; /js/site.js puts it in date order and adds search and the filters.
+  Books are kept in the wiki (wiki/books/books-read.md), not here.
 {% endcomment %}
 {% assign cited = site.data.cited | sort: "last_cited" | reverse %}
 {% assign savedslugs = site.data.cited | map: "saved" | compact %}
-{% comment %} Hand-saved items that are links. Microblog posts are left out of the list for now; their own pages still exist. {% endcomment %}
-{% assign saved = site.library | where_exp: "item", "item.link" | sort: "date_saved" | reverse %}
-{% assign bookpage = site.pages | where: "path", "wiki/books/books-read.md" | first %}
 <header class="field strip">
   {% include gs-nav.html %}
   <div class="pad striptitle"><div class="wrap">
     <h1 class="st1">Library</h1>
-    <p class="st2">Everything I've read, quoted and linked: {% assign n = cited | size %}{% if n > 999 %}{{ n | divided_by: 1000 }},{{ n | modulo: 1000 | prepend: "00" | slice: -3, 3 }}{% else %}{{ n }}{% endif %} sources from {{ site.posts | size }} posts, plus the links I've saved by hand and {{ bookpage.books | size }} books.</p>
+    <p class="st2">A running feed of the links, quotes and notes I save, newest first. Search also covers every source cited in {{ site.posts | size }} posts.</p>
   </div></div>
 </header>
 <canvas class="fade" data-h="36" data-cell="3" aria-hidden="true"></canvas>
 <main class="archive lib pad" id="main"><div class="wrap">
   <div class="libbar">
     <input id="libq" type="search" placeholder="Search titles, quotes, sites and notes" aria-label="Search the library" autocomplete="off">
-    <p class="libcount" id="libcount" aria-live="polite"></p>
+    <p class="libcount"><span id="libcount" aria-live="polite"></span> · <a href="/library/feed.xml">Follow by RSS</a></p>
   </div>
   <div class="libchips" id="libchips" role="group" aria-label="Show">
-    <button type="button" data-view="all" aria-pressed="true">Everything</button>
-    <button type="button" data-view="quote" aria-pressed="false">Quotes</button>
-    <button type="button" data-view="multi" aria-pressed="false">Cited more than once</button>
-    <button type="button" data-view="saved" aria-pressed="false">Saved by hand</button>
-    <button type="button" data-view="pile" aria-pressed="false">Saved, never cited</button>
+    <button type="button" data-view="feed" aria-pressed="true">Saved</button>
     <button type="button" data-view="note" aria-pressed="false">Notes</button>
-    <button type="button" data-view="book" aria-pressed="false">Books</button>
-    <button type="button" data-view="tweet" aria-pressed="false">Tweets</button>
-    <button type="button" data-view="video" aria-pressed="false">Videos</button>
+    <button type="button" data-view="quote" aria-pressed="false">Quotes</button>
+    <button type="button" data-view="cited" aria-pressed="false">Cited in posts</button>
+    <button type="button" data-view="all" aria-pressed="false">Everything</button>
   </div>
-  <div class="libsites" id="libsites" aria-label="Most cited sites"></div>
-  <ol class="srcs" id="srcs">
-    {% for s in cited %}
-    <li class="src" data-k="{{ s.kind }}" data-n="{{ s.cites }}" data-d="{{ s.last_cited }}" data-site="{{ s.domain }}"{% if s.short or s.profile or s.indirect %} data-x{% endif %}{% if s.saved %} data-saved{% endif %}>
-      <div class="src-site">{{ s.domain }}<time>{{ s.first_cited | slice: 0, 4 }}</time></div>
+  <ol class="srcs feed" id="srcs">
+    {% comment %} Saved by hand: links, with any quotes and my note. Microblog posts are left out; their own pages still exist. {% endcomment %}
+    {% for item in site.library %}{% unless item.tags contains "microblog" or item.link contains "micro.blog" %}
+    {% assign slug = item.path | split: "/" | last | remove: ".md" %}
+    {% assign note = item.content | strip_html | strip %}
+    {% if item.link and item.link != "" %}{% unless savedslugs contains slug %}
+    {% assign parts = item.link | split: "/" %}
+    <li class="src" data-k="saved" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}" data-saved{% if item.insights.size > 0 %} data-q{% endif %} data-t="{{ item.tags | join: " " | escape }}">
+      <a class="src-when" href="{{ item.url }}"><time datetime="{{ item.date_saved | date: "%Y-%m-%d" }}">{{ item.date_saved | date: "%b %-d" }}</time><span>{{ item.date_saved | date: "%Y" }}</span></a>
       <div class="src-main">
-        <a class="src-title" href="{{ s.url }}">{% if s.title != "" %}{{ s.title | escape }}{% elsif s.kind == "tweet" and s.author != "" %}Tweet by {{ s.author_name | default: s.author | escape }}{% else %}{{ s.url | remove: "https://" | remove: "http://" | remove_first: "www." | truncate: 72 | escape }}{% endif %}</a>{% if s.author != "" and s.title != "" %} <span class="src-by">{{ s.author_name | default: s.author | escape }}</span>{% endif %}
-        {% for q in s.quotes %}<blockquote>{{ q.text | truncatewords: 90 | escape }}</blockquote>{% endfor %}
+        <a class="src-title" href="{{ item.link }}">{{ item.title | escape }}</a>
+        <p class="src-site">{{ parts[2] | remove_first: "www." }}{% if item.author and item.author != "" %} · {{ item.author | escape }}{% endif %}</p>
+        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 110 }}</blockquote>{% endfor %}
+        {% if note != "" %}<p class="src-note">{{ note | truncatewords: 90 }}</p>{% elsif item.insights.size == 0 and item.description and item.description != "" %}<p class="src-ctx">{{ item.description | strip_html | truncatewords: 40 }}</p>{% endif %}
+        {% if item.tags.size > 0 %}<p class="src-in">{% for tag in item.tags %}<a href="/library/?q=tag%3A{{ tag | url_encode }}">{{ tag }}</a>{% unless forloop.last %} · {% endunless %}{% endfor %}</p>{% endif %}
+      </div>
+    </li>
+    {% endunless %}{% elsif item.tags contains "note" %}
+    <li class="src" data-k="note" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}"{% if item.insights.size > 0 %} data-q{% endif %} data-t="{{ item.tags | join: " " | escape }}">
+      <a class="src-when" href="{{ item.url }}"><time datetime="{{ item.date_saved | date: "%Y-%m-%d" }}">{{ item.date_saved | date: "%b %-d" }}</time><span>{{ item.date_saved | date: "%Y" }}</span></a>
+      <div class="src-main">
+        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 110 }}</blockquote>{% endfor %}
+        <p class="src-note lead">{% if note != "" %}{{ note | truncatewords: 140 }}{% else %}{{ item.title | escape }}{% endif %}</p>
+        {% assign others = item.tags | where_exp: "t", "t != 'note'" %}{% if others.size > 0 %}<p class="src-in">{% for tag in others %}<a href="/library/?q=tag%3A{{ tag | url_encode }}">{{ tag }}</a>{% unless forloop.last %} · {% endunless %}{% endfor %}</p>{% endif %}
+      </div>
+    </li>
+    {% endif %}
+    {% endunless %}{% endfor %}
+    {% comment %} Every outside source cited in a post, dated by its latest citation. {% endcomment %}
+    {% for s in cited %}
+    <li class="src" data-k="{{ s.kind }}" data-n="{{ s.cites }}" data-d="{{ s.last_cited }}"{% if s.short or s.profile or s.indirect %} data-x{% endif %}{% if s.saved %} data-saved{% endif %}{% if s.quotes.size > 0 %} data-q{% endif %}>
+      <span class="src-when"><time datetime="{{ s.last_cited }}">{{ s.last_cited | date: "%b %-d" }}</time><span>{{ s.last_cited | slice: 0, 4 }}</span></span>
+      <div class="src-main">
+        <a class="src-title" href="{{ s.url }}">{% if s.title != "" %}{{ s.title | escape }}{% elsif s.kind == "tweet" and s.author != "" %}Tweet by {{ s.author_name | default: s.author | escape }}{% else %}{{ s.url | remove: "https://" | remove: "http://" | remove_first: "www." | truncate: 72 | escape }}{% endif %}</a>
+        <p class="src-site">{{ s.domain }}{% if s.author != "" and s.title != "" %} · {{ s.author_name | default: s.author | escape }}{% endif %}</p>
+        {% for q in s.quotes %}<blockquote>{{ q.text | truncatewords: 110 | escape }}</blockquote>{% endfor %}
         {% if s.quotes.size == 0 %}{% assign first = s.cited_in | first %}{% if first.context and first.context != "" %}<p class="src-ctx">{{ first.context | escape }}</p>{% endif %}{% endif %}
         <p class="src-in">Cited in {% for c in s.cited_in %}<a href="{{ c.url }}">{{ c.title | escape }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}{% if s.saved %} · <a href="/library/{{ s.saved }}/">my note</a>{% endif %}</p>
       </div>
     </li>
     {% endfor %}
-    {% for item in saved %}{% unless item.link == "" or item.link contains "micro.blog" or item.tags contains "microblog" %}
-    {% assign slug = item.path | split: "/" | last | remove: ".md" %}
-    {% unless savedslugs contains slug %}
-    {% assign parts = item.link | split: "/" %}
-    <li class="src" data-k="saved" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}" data-site="{{ parts[2] | remove_first: "www." }}" data-saved data-t="{{ item.tags | join: " " | escape }}">
-      <div class="src-site">{{ parts[2] | remove_first: "www." }}<time>{{ item.date_saved | date: "%Y" }}</time></div>
-      <div class="src-main">
-        <a class="src-title" href="{{ item.link }}">{{ item.title | escape }}</a>{% if item.author and item.author != "" %} <span class="src-by">{{ item.author | escape }}</span>{% endif %}
-        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 90 }}</blockquote>{% endfor %}
-        {% assign note = item.content | strip_html | strip %}{% if note != "" %}<p class="src-ctx">{{ note | truncatewords: 60 }}</p>{% elsif item.description and item.description != "" %}<p class="src-ctx">{{ item.description | strip_html | truncatewords: 40 }}</p>{% endif %}
-        <p class="src-in">Saved {{ item.date_saved | date: "%b %-d, %Y" }}{% for tag in item.tags %} · {{ tag }}{% endfor %} · <a href="{{ item.url }}">my note</a></p>
-      </div>
-    </li>
-    {% endunless %}{% endunless %}{% endfor %}
-    {% comment %} Notes and ideas: saved items with no link, tagged "note". {% endcomment %}
-    {% for item in site.library %}{% if item.tags contains "note" %}{% unless item.link and item.link != "" %}
-    {% assign note = item.content | strip_html | strip %}
-    <li class="src" data-k="note" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}" data-site="note" data-t="{{ item.tags | join: " " | escape }}">
-      <div class="src-site">note<time>{{ item.date_saved | date: "%Y" }}</time></div>
-      <div class="src-main">
-        <a class="src-title" href="{{ item.url }}">{{ item.title | escape }}</a>
-        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 90 }}</blockquote>{% endfor %}
-        {% if note != "" and note != item.title %}<p class="src-ctx">{{ note | truncatewords: 60 }}</p>{% endif %}
-        <p class="src-in">Noted {{ item.date_saved | date: "%b %-d, %Y" }}{% for tag in item.tags %}{% unless tag == "note" %} · {{ tag }}{% endunless %}{% endfor %}</p>
-      </div>
-    </li>
-    {% endunless %}{% endif %}{% endfor %}
-    {% for book in bookpage.books %}
-    {% assign anchor = book.title | append: book.author | slugify %}
-    <li class="src" data-k="book" data-n="0" data-d="{{ book.date_finished | escape }}" data-site="book">
-      <div class="src-site">book<time>{{ book.date_finished | escape }}</time></div>
-      <div class="src-main">
-        <a class="src-title" href="/wiki/books/books-read#{{ anchor }}">{{ book.title | escape }}</a>{% if book.author %} <span class="src-by">{{ book.author | escape }}</span>{% endif %}
-        {% if book.notes %}<p class="src-ctx">{{ book.notes | strip_html | truncatewords: 60 }}</p>{% endif %}
-      </div>
-    </li>
-    {% endfor %}
   </ol>
-  <p class="libnone" id="libnone" hidden>Nothing matches. Try fewer words, or switch back to Everything.</p>
+  <p class="libnone" id="libnone" hidden>Nothing matches. Try fewer words, or switch to Everything.</p>
 </div></main>
 {% include gs-foot.html compact=true %}
