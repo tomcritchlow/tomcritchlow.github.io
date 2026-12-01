@@ -8,7 +8,7 @@ shell: library
 {% if page.description and page.description != "" %}<p class="libdesc">{{ page.description }}</p>{% endif %}
 {% for insight in page.insights %}
 <blockquote class="quoteback" data-title="{{ page.title | escape }}" data-author="{{ page.author | escape }}" cite="{{ page.link }}">
-{{ insight }}
+{{ insight | escape | newline_to_br }}
 <footer><cite><a href="{{ page.link }}">{{ page.link }}</a></cite></footer>
 </blockquote>
 {% endfor %}

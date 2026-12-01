@@ -3,14 +3,12 @@ title: "its-interesting-seeing"
 date_saved: 2021-12-12
 tags: ["microblog"]
 link: "http://tomcritchlow.micro.blog/2021/12/12/its-interesting-seeing.html"
+author: "@davewiner"
+insights:
+ - "A new dimension has opened up. Until now writing has been more or less Of The Moment. As Google has punished me for not supporting their various hijacks of the web, the writing has become more ephemeral, kind of like Twitter -- once written -- hard to find again. With Daytona all of a sudden my memex has memory. My writing is upgraded a billion percent."
 ---
-It's interesting seeing Dave Winer playing with search as a new primitive on his "blog" (I put it in quotes because his blog is a mega-archive and leviathan body of work)...
 
-<blockquote class="quoteback" darkmode="" data-title="Scripting%20News%3A%20Sunday%2C%20December%2012%2C%202021" data-author="@davewiner" cite="http://scripting.com/2021/12/12.html#a152131">
-A new dimension has opened up. Until now writing has been more or less Of The Moment. As Google has punished me for not supporting their various <a href="http://this.how/googleAndHttp/" target="_blank" rel="noopener">hijacks</a> of the web, the writing has become more ephemeral, kind of like Twitter -- once written -- hard to find again. With Daytona all of a sudden my <a href="https://en.wikipedia.org/wiki/Memex" target="_blank" rel="noopener">memex</a> has memory. My writing is upgraded a billion percent.
-<footer>@davewiner <cite><a href="http://scripting.com/2021/12/12.html#a152131">http://scripting.com/2021/12/12.html#a152131</a></cite></footer>
-</blockquote>
-<script note="" src="https://cdn.jsdelivr.net/gh/Blogger-Peer-Review/quotebacks@1/quoteback.js"></script>
+It's interesting seeing Dave Winer playing with search as a new primitive on his "blog" (I put it in quotes because his blog is a mega-archive and leviathan body of work)...
 
 Makes me think about ways to upgrade search as a more powerful primitive on my own site....
 

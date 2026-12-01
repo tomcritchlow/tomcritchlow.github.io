@@ -71,6 +71,12 @@ footer{padding:0 14px calc(12px + env(safe-area-inset-bottom));max-width:640px;w
     $('linkbox').hidden = !url; $('host').textContent = host(url); $('title').value = title || '';
     $('note').placeholder = url ? 'Your note (optional)' : 'Note, idea, or a link';
   }
+  function highlight(u) {
+    var m = /#:~:text=([^&]*)/.exec(u); if (!m) return '';
+    var parts = m[1].split(',').filter(function (p) { return p && !/-$/.test(p) && !/^-/.test(p); });
+    if (parts.length !== 1) return '';
+    try { return decodeURIComponent(parts[0]).trim(); } catch (e) { return ''; }
+  }
   function setQuote(text) { $('quote').value = text || ''; $('quote').hidden = !text; }
 
   // What the share sheet sent. Apps differ: the link is often inside "text", and Chrome sends selected words in quotes.
@@ -88,6 +94,7 @@ footer{padding:0 14px calc(12px + env(safe-area-inset-bottom));max-width:640px;w
     if (/^including link:/i.test(title) || /https?:\\/\\//.test(title)) title = '';
     if (!u) { $('note').value = [title, text].filter(Boolean).join('\\n\\n'); }
     else {
+      if (!text) text = highlight(u); // a "link to highlight" carries the words when the selection was short
       if (text && !quoted && !title) { title = text; text = ''; }
       if (text === title) text = '';
       setLink(u, title); setQuote(text);

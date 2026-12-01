@@ -129,14 +129,34 @@ function linkOf(file) {
   try { return v[0] === '"' ? JSON.parse(v) : v.replace(/^'|'$/g, ''); } catch (e) { return v.replace(/^"|"$/g, ''); }
 }
 
-async function pageTitle(url) {
+// A link to a highlight (#:~:text=...) carries the highlighted words when the selection was short.
+// Longer selections only carry their first and last words, which is not enough to rebuild the quote.
+export function highlightQuote(url) {
+  const m = /#:~:text=([^&]*)/.exec(url);
+  if (!m) return '';
+  const parts = m[1].split(',').filter((p) => p && !/-$/.test(p) && !/^-/.test(p));
+  if (parts.length !== 1) return '';
+  try { return decodeURIComponent(parts[0]).trim(); } catch (e) { return ''; }
+}
+
+const unescape = (s) => s.replace(/\s+/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;|&apos;/gi, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+
+// The page's own title and author, so a saved link does not have to be typed out. Best effort.
+export async function pageDetails(url) {
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; link-saver)', Accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; link-saver)', Accept: 'text/html' }, signal: AbortSignal.timeout(4000) });
     const page = (await r.text()).slice(0, 400000);
-    const meta = /<meta[^>]+(?:property|name)=["']og:title["'][^>]*content=["']([^"']*)/i.exec(page) || /<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']og:title["']/i.exec(page);
-    const t = (meta && meta[1]) || (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(page) || [])[1] || '';
-    return t.replace(/\s+/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim().slice(0, 200);
-  } catch (e) { return ''; }
+    const meta = (...names) => {
+      for (const n of names) {
+        const m = new RegExp('<meta[^>]+(?:property|name)=["\']' + n + '["\'][^>]*content=["\']([^"\']*)', 'i').exec(page) ||
+          new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + n + '["\']', 'i').exec(page);
+        if (m && m[1].trim() && !/^https?:\/\//i.test(m[1].trim())) return unescape(m[1]);
+      }
+      return '';
+    };
+    const t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(page);
+    return { title: (meta('og:title', 'twitter:title') || (t ? unescape(t[1]) : '')).slice(0, 200), author: meta('author', 'article:author', 'og:site_name').slice(0, 120) };
+  } catch (e) { return { title: '', author: '' }; }
 }
 
 // ------------------------------------------------------------------ GitHub
@@ -157,7 +177,8 @@ async function github(env, method, path, body) {
 
 export async function save(env, input) {
   if (!env.GITHUB_TOKEN || !env.REPO || !env.BRANCH) throw fail('the Worker is not configured', 500);
-  const d = { url: clean(input.url).replace(/#:~:text=.*$/, ''), title: clean(input.title), author: clean(input.author), quote: clean(input.quote), note: clean(input.note) };
+  const given = clean(input.url);
+  const d = { url: given.replace(/#:~:text=.*$/, ''), title: clean(input.title), author: clean(input.author), quote: clean(input.quote) || highlightQuote(given), note: clean(input.note) };
   d.tags = [].concat(input.tags || []).join(',').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
   d.date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '') ? input.date : new Date().toISOString().slice(0, 10);
   if (d.url && !/^https?:\/\//i.test(d.url)) throw fail('The link must start with http:// or https://');
@@ -168,9 +189,10 @@ export async function save(env, input) {
     if (!d.tags.includes('note')) d.tags.push('note');
     const first = (d.title || d.note || d.quote).split('\n')[0].trim();
     d.title = d.title || (first.length > 70 ? first.slice(0, 68).replace(/\s+\S*$/, '') + '…' : first);
-  } else if (!d.title) {
-    const u = new URL(d.url);
-    d.title = (await pageTitle(d.url)) || (u.hostname.replace(/^www\./, '') + u.pathname);
+  } else if (!d.title || !d.author) {
+    const u = new URL(d.url), found = await pageDetails(d.url);
+    d.title = d.title || found.title || (u.hostname.replace(/^www\./, '') + u.pathname);
+    d.author = d.author || found.author;
   }
   const stem = isNote ? 'note_' + d.date.replace(/-/g, '') + '_' + slug(d.title, 50) : slug(d.title, 80);
   for (let n = 1; n <= 8; n++) {
