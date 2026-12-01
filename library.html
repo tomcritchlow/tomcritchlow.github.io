@@ -34,6 +34,7 @@ subtitle: Everything I've read, quoted and linked.
     <button type="button" data-view="multi" aria-pressed="false">Cited more than once</button>
     <button type="button" data-view="saved" aria-pressed="false">Saved by hand</button>
     <button type="button" data-view="pile" aria-pressed="false">Saved, never cited</button>
+    <button type="button" data-view="note" aria-pressed="false">Notes</button>
     <button type="button" data-view="book" aria-pressed="false">Books</button>
     <button type="button" data-view="tweet" aria-pressed="false">Tweets</button>
     <button type="button" data-view="video" aria-pressed="false">Videos</button>
@@ -65,6 +66,19 @@ subtitle: Everything I've read, quoted and linked.
       </div>
     </li>
     {% endunless %}{% endunless %}{% endfor %}
+    {% comment %} Notes and ideas: saved items with no link, tagged "note". {% endcomment %}
+    {% for item in site.library %}{% if item.tags contains "note" %}{% unless item.link and item.link != "" %}
+    {% assign note = item.content | strip_html | strip %}
+    <li class="src" data-k="note" data-n="0" data-d="{{ item.date_saved | date: "%Y-%m-%d" }}" data-site="note" data-t="{{ item.tags | join: " " | escape }}">
+      <div class="src-site">note<time>{{ item.date_saved | date: "%Y" }}</time></div>
+      <div class="src-main">
+        <a class="src-title" href="{{ item.url }}">{{ item.title | escape }}</a>
+        {% for insight in item.insights %}<blockquote>{{ insight | strip_html | truncatewords: 90 }}</blockquote>{% endfor %}
+        {% if note != "" and note != item.title %}<p class="src-ctx">{{ note | truncatewords: 60 }}</p>{% endif %}
+        <p class="src-in">Noted {{ item.date_saved | date: "%b %-d, %Y" }}{% for tag in item.tags %}{% unless tag == "note" %} · {{ tag }}{% endunless %}{% endfor %}</p>
+      </div>
+    </li>
+    {% endunless %}{% endif %}{% endfor %}
     {% for book in bookpage.books %}
     {% assign anchor = book.title | append: book.author | slugify %}
     <li class="src" data-k="book" data-n="0" data-d="{{ book.date_finished | escape }}" data-site="book">

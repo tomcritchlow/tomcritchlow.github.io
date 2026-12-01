@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tomcritchlow-writing": {
+      "command": "python3",
+      "args": ["_tools/write.py", "--mcp"]
+    }
+  }
+}

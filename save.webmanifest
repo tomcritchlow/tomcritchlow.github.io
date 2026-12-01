@@ -1,0 +1,20 @@
+{
+  "name": "Save to tomcritchlow.com",
+  "short_name": "Save",
+  "description": "Save a link, a quote or a note to the library.",
+  "start_url": "/save/",
+  "scope": "/save/",
+  "display": "standalone",
+  "background_color": "#19bb39",
+  "theme_color": "#19bb39",
+  "icons": [
+    { "src": "/images/save-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/save-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/save-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/save/",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

@@ -1,0 +1,22 @@
+# The phone capture Worker. Deploy from this folder with `wrangler deploy`.
+name = "tomcritchlow-save"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = false
+# Two patterns, not "save*": that would also catch /save.webmanifest, which the site itself serves.
+routes = [
+  { pattern = "tomcritchlow.com/save", zone_name = "tomcritchlow.com" },
+  { pattern = "tomcritchlow.com/save/*", zone_name = "tomcritchlow.com" },
+]
+
+[vars]
+REPO = "tomcritchlow/tomcritchlow.github.io"
+BRANCH = "master"
+# From Cloudflare Zero Trust: the team name (the part before .cloudflareaccess.com) and the
+# Application Audience (AUD) tag of the Access application that covers tomcritchlow.com/save.
+ACCESS_TEAM = "tight-sound-2e08"
+ACCESS_AUD = "0bab57f647ab3c4e42bae90eb29fa6fafce0b032aed7e523320d11fb72707f7a"
+
+# Secrets, set once with `wrangler secret put NAME`:
+#   GITHUB_TOKEN   fine-grained token: this repository only, Contents read and write
+#   ALLOWED_EMAIL  the one address allowed to save

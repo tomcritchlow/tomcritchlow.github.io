@@ -6,19 +6,21 @@
 <title>Write · tomcritchlow.com</title>
 <link rel="stylesheet" href="/css/site.css">
 <style>
-/* Layout: drafts list on the left, the text in the middle, the post as it will look on the right. */
+/* Layout: drafts on the left, the text in the middle, and one optional pane on the right (library or preview). */
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
-.bar{background:var(--green);color:var(--on-field);display:flex;align-items:center;gap:14px;padding:10px 16px}
+button{font-family:var(--font-body)}
+.bar{background:var(--green);color:var(--on-field);display:flex;align-items:center;gap:10px;padding:10px 16px}
 .bar b{font-weight:700;letter-spacing:-.01em}
-.bar .status{font:400 12.5px/1 var(--font-mono);margin-left:auto}
+.bar .status{font:400 12.5px/1.3 var(--font-mono);margin:0 6px 0 auto;text-align:right}
 .bar button,.dialog button{font:600 14px/1 var(--font-body);border:2px solid var(--on-field);background:transparent;color:var(--on-field);border-radius:8px;padding:8px 13px;cursor:pointer}
-.bar button.primary,.dialog button.primary{background:var(--on-field);color:var(--green)}
+.bar button.primary,.dialog button.primary,.bar button[aria-pressed="true"]{background:var(--on-field);color:var(--green)}
+.bar button.primary{margin-left:8px}
 .bar button:disabled{opacity:.45;cursor:default}
 .bar button:focus-visible,.side button:focus-visible{outline:2px solid var(--on-field);outline-offset:2px}
-.app{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,1fr);min-height:0}
-.app.nopreview{grid-template-columns:250px minmax(0,1fr)}
-.app.nopreview .preview{display:none}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
+.app[data-pane="library"]{grid-template-columns:250px minmax(0,1fr) minmax(320px,420px)}
+.app[data-pane="preview"]{grid-template-columns:250px minmax(0,1fr) minmax(0,1fr)}
 .side{border-right:1px solid var(--rule);overflow:auto;padding:12px 8px 24px;background:var(--panel)}
 .side h2{font:600 11.5px/1 var(--font-mono);color:var(--muted);margin:14px 8px 6px}
 .side button.doc{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:7px 8px;border-radius:7px;cursor:pointer}
@@ -27,15 +29,42 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
 .side button.doc b{display:block;font-weight:600;font-size:14px;line-height:1.3}
 .side button.doc small{font:400 11.5px/1.4 var(--font-mono);color:var(--muted)}
 .side .new{margin:2px 8px 4px;width:calc(100% - 16px);border:1px dashed var(--rule);background:none;color:var(--green-ink);font:600 13.5px/1 var(--font-body);padding:9px;border-radius:7px;cursor:pointer}
-.edit{display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;padding:22px clamp(16px,3vw,40px) 0}
+.edit{display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;padding:22px clamp(16px,3vw,40px) 0;width:100%;max-width:860px;margin:0 auto;box-sizing:border-box}
 .edit input{font:700 30px/1.15 var(--font-body);letter-spacing:-.025em;border:0;background:none;color:var(--fg);padding:0;width:100%;outline:none}
 .edit input.sub{font:400 17px/1.3 var(--font-body);letter-spacing:0;color:var(--muted);margin:6px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
 .edit textarea{font:400 15px/1.65 var(--font-mono);border:0;background:none;color:var(--fg);resize:none;outline:none;width:100%;min-height:0;padding:0 0 40vh;tab-size:2}
 .edit textarea.drop{background:var(--wash)}
 .edit .foot{font:400 12px/1 var(--font-mono);color:var(--muted);padding:9px 0;border-top:1px solid var(--rule);display:flex;gap:16px}
-.preview{border-left:1px solid var(--rule);min-height:0}
-.preview iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
-.empty{grid-column:2/-1;display:grid;place-items:center;color:var(--muted)}
+.empty{display:grid;place-items:center;color:var(--muted)}
+.pane{border-left:1px solid var(--rule);min-height:0;min-width:0}
+.pane iframe{width:100%;height:100%;border:0;display:block;background:var(--bg)}
+/* library pane */
+.lib{display:grid;grid-template-rows:auto 1fr;background:var(--panel)}
+.libhead{padding:12px 14px 10px;border-bottom:1px solid var(--rule);display:grid;gap:8px}
+.libhead .row{display:flex;gap:8px;align-items:center}
+.lib input[type="search"],.lib input[type="text"],.lib input[type="url"],.lib textarea{font:400 14px/1.4 var(--font-body);padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;box-sizing:border-box;min-width:0}
+.lib textarea{resize:vertical;min-height:64px}
+.lib button{font:600 12.5px/1 var(--font-body);border:1px solid var(--rule);background:var(--bg);color:var(--green-ink);border-radius:7px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.lib button:hover:not(:disabled){border-color:var(--green-ink)}
+.lib button.primary{background:var(--green-ink);border-color:var(--green-ink);color:var(--bg)}
+.lib button:disabled{opacity:.45;cursor:default}
+.lib .meta{font:400 11.5px/1.4 var(--font-mono);color:var(--muted)}
+.lib .chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.lib .pending{font-size:13px;background:var(--wash);border-radius:8px;padding:8px 10px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.libbody{overflow:auto;padding:4px 14px 40px}
+.libform{display:grid;gap:8px;padding:12px 0 14px;border-bottom:1px solid var(--rule)}
+.libform label{display:grid;gap:3px;font:600 11.5px/1 var(--font-mono);color:var(--muted)}
+.libform .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.item{padding:12px 0;border-bottom:1px solid var(--rule);display:grid;gap:6px}
+.item h3{margin:0;font:600 14.5px/1.3 var(--font-body)}
+.item h3 a{color:inherit;text-decoration:none}
+.item h3 a:hover{text-decoration:underline}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;align-self:start}
+.item blockquote{margin:0;min-height:0;align-content:start;padding:8px 10px;background:var(--bg);border-left:3px solid var(--mark);border-radius:0 7px 7px 0;font-size:13.5px;line-height:1.5;display:grid;gap:6px}
+.item blockquote p{margin:0;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.item blockquote.open p{display:block}
+.item blockquote .acts button.more{border:0;background:none;padding:7px 2px;color:var(--muted)}
+.item .note{font-size:13px;color:var(--muted);margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .dialog{position:fixed;inset:0;background:oklch(0.2 0.02 155 / .5);display:grid;place-items:center;z-index:10}
 .dialog>div{background:var(--panel);border-radius:14px;padding:24px;width:min(560px,calc(100vw - 32px));display:grid;gap:14px}
 .dialog h2{margin:0;font:700 22px/1.2 var(--font-body);letter-spacing:-.02em}
@@ -47,16 +76,18 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
 .dialog button.primary{background:var(--green-ink);border-color:var(--green-ink);color:var(--bg)}
 .dialog pre{font:400 12px/1.5 var(--font-mono);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
 .dialog code{font-family:var(--font-mono);font-size:13px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="bar">
   <b>Write</b>
   <span class="status" id="status" aria-live="polite"></span>
-  <button type="button" id="toggle">Hide preview</button>
+  <button type="button" id="showlib" aria-pressed="false">Library</button>
+  <button type="button" id="showprev" aria-pressed="false">Preview</button>
   <button type="button" class="primary" id="publish" disabled>Publish…</button>
 </div>
-<div class="app" id="app">
+<div class="app" id="app" data-pane="none">
   <nav class="side" aria-label="Drafts and posts">
     <button type="button" class="new" id="new">New draft</button>
     <h2>Drafts</h2><div id="drafts"></div>
@@ -69,24 +100,50 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
     <textarea id="body" aria-label="Post text, in Markdown" spellcheck="true" placeholder="Start writing. Paste or drop an image to add it."></textarea>
     <div class="foot"><span id="words"></span><span id="file"></span></div>
   </section>
-  <section class="preview" id="previewbox" hidden><iframe id="preview" title="Preview"></iframe></section>
+  <aside class="pane lib" id="libpane" aria-label="Library" hidden>
+    <div class="libhead">
+      <div class="row"><input type="search" id="libq" placeholder="Search links and quotes" aria-label="Search the library"><button type="button" class="primary" id="libnew">Save new</button></div>
+      <div class="row" style="justify-content:space-between"><label class="chk"><input type="checkbox" id="libquotes"> With quotes only</label><span class="meta" id="libcount"></span></div>
+      <div class="pending" id="libpending" hidden><span id="libpendingtext"></span><button type="button" id="libsync">Put on site</button></div>
+    </div>
+    <div class="libbody">
+      <form class="libform" id="libform" hidden>
+        <label>Link (leave empty for a note)<input type="url" id="furl" placeholder="https://…" autocomplete="off"></label>
+        <label>Title<input type="text" id="ftitle" autocomplete="off"></label>
+        <label>Author<input type="text" id="fauthor" autocomplete="off"></label>
+        <label>Quote<textarea id="fquote" placeholder="The words you want to keep, exactly as written"></textarea></label>
+        <label>Your note<textarea id="fnote"></textarea></label>
+        <label>Tags, separated by commas<input type="text" id="ftags" autocomplete="off"></label>
+        <span class="meta" id="fmsg" aria-live="polite"></span>
+        <div class="row"><button type="button" id="fcancel">Cancel</button><button type="submit" id="fsave">Save</button><button type="button" class="primary" id="fsaveinsert">Save and insert</button></div>
+      </form>
+      <div id="libres"></div>
+    </div>
+  </aside>
+  <section class="pane" id="prevpane" hidden><iframe id="preview" title="Preview"></iframe></section>
 </div>
 <div class="dialog" id="dialog" hidden><div id="dialogbody"></div></div>
 
 <script>
 (function () {
   var TOKEN = '__TOKEN__', $ = function (id) { return document.getElementById(id); };
-  var current = null, mtime = 0, dirty = false, saveTimer = 0, renderTimer = 0, renderSeq = 0, isPost = false;
+  var current = null, mtime = 0, dirty = false, saving = false, inFlight = Promise.resolve(), saveSeq = 0, conflict = false, isPost = false;
+  var saveTimer = 0, renderTimer = 0, renderSeq = 0, libTimer = 0, libSeq = 0, pane = 'none', items = [];
 
   function api(path, body, raw) {
     var opt = { headers: { 'X-Token': TOKEN } };
     if (body !== undefined) { opt.method = 'POST'; opt.body = raw ? body : JSON.stringify(body); }
-    return fetch(path, opt).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+    return fetch(path, opt).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.code = r.status; throw e; } return j; });
+    });
   }
   function status(text) { $('status').textContent = text; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ago(t) { var d = (Date.now() / 1000 - t) / 86400; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : new Date(t * 1000).toISOString().slice(0, 10); }
+  function store(key, value) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {} }
+  function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 
+  // ---------------------------------------------------------------- drafts
   function list() {
     return api('/api/list').then(function (data) {
       [['drafts', data.drafts], ['posts', data.posts]].forEach(function (pair) {
@@ -99,35 +156,101 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
           box.appendChild(b);
         });
       });
-    });
+    }).catch(function () {});
   }
 
+  function show(doc) { $('title').value = doc.title; $('subtitle').value = doc.subtitle; $('body').value = doc.body; count(); render(); }
+
   function open(path) {
-    return flush().then(function () { return api('/api/doc?path=' + encodeURIComponent(path)); }).then(function (doc) {
-      current = path; mtime = doc.mtime; dirty = false; isPost = path.indexOf('_posts/') === 0;
-      $('title').value = doc.title; $('subtitle').value = doc.subtitle; $('body').value = doc.body;
-      $('empty').hidden = true; $('edit').hidden = false; $('previewbox').hidden = false;
+    return flush().then(function () {
+      if (current && dirty && path !== current) throw new Error('Not switched: this draft has changes that could not be saved yet.');
+      return api('/api/doc?path=' + encodeURIComponent(path));
+    }).then(function (doc) {
+      current = path; mtime = doc.mtime; dirty = false; conflict = false; isPost = path.indexOf('_posts/') === 0;
+      show(doc);
+      $('empty').hidden = true; $('edit').hidden = false;
       $('publish').disabled = isPost; $('publish').textContent = isPost ? 'Published' : 'Publish…';
       $('file').textContent = path; status(isPost ? 'Editing a published post: changes save to the file but are not pushed' : 'Saved');
-      count(); render(); list();
-      try { localStorage.setItem('write:last', path); } catch (e) {}
+      list(); store('write:last', path); recover(doc); if (pane === 'library') search();
     }).catch(function (e) { status(e.message); });
+  }
+
+  // Text that never reached the disk (the app was stopped, the tab was closed) is kept in the browser and offered back.
+  function recover(doc) {
+    var b = null; try { b = JSON.parse(stored('write:backup')); } catch (e) {}
+    if (!b || b.path !== current) return;
+    if (b.body === doc.body && b.title === doc.title && b.subtitle === doc.subtitle) return store('write:backup', null);
+    dialog('<h2>Recover unsaved text?</h2><p>This browser holds a version of this draft from ' + esc(new Date(b.t).toLocaleString()) + ' that was never saved to the file (' + b.body.trim().split(/\s+/).filter(Boolean).length.toLocaleString() + ' words, the file has ' + doc.body.trim().split(/\s+/).filter(Boolean).length.toLocaleString() + ').</p>' +
+      '<div class="row"><button type="button" id="rno">Use the file</button><button type="button" class="primary" id="ryes">Recover it</button></div>');
+    $('rno').addEventListener('click', function () { store('write:backup', null); closeDialog(); });
+    $('ryes').addEventListener('click', function () { closeDialog(); show(b); changed(); });
   }
 
   function count() { var w = $('body').value.trim().split(/\s+/).filter(Boolean).length; $('words').textContent = w.toLocaleString() + ' words · ' + Math.max(1, Math.round(w / 230)) + ' min read'; }
 
-  function save() {
-    if (!current || !dirty) return Promise.resolve();
-    dirty = false; status('Saving…');
-    return api('/api/save', { path: current, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, mtime: mtime })
-      .then(function (r) { mtime = r.mtime; if (!dirty) status('Saved'); })
-      .catch(function (e) { dirty = true; status('Not saved: ' + e.message); });
+  function save(force) {
+    if (!current || !dirty || saving || (conflict && !force)) return Promise.resolve();
+    dirty = false; saving = true; saveSeq++; status('Saving…');
+    var path = current;
+    return inFlight = api('/api/save', { path: path, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, mtime: mtime, force: !!force })
+      .then(function (r) {
+        saving = false; saveSeq++;
+        if (path !== current) return;
+        mtime = r.mtime; conflict = false;
+        if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); } else { status('Saved'); store('write:backup', null); }
+      })
+      .catch(function (e) {
+        saving = false; saveSeq++; dirty = true;
+        if (e.code === 409) return askConflict();
+        if (e.code === 403) return status('Not saved: the app was restarted. Reload this page; your text is kept and will be offered back.');
+        status(e.code ? 'Not saved: ' + e.message : 'Not saved: the app is not answering. Your text is kept; start it again with python3 _tools/write.py');
+        clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000);
+      });
   }
-  function flush() { clearTimeout(saveTimer); return save(); }
-  function changed() { dirty = true; status('Editing…'); count(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500); }
+  function flush() { clearTimeout(saveTimer); return inFlight.then(function () { return save(); }); }
+  function changed() {
+    dirty = true; count(); if (!conflict) status('Editing…');
+    store('write:backup', JSON.stringify({ path: current, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, t: Date.now() }));
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500);
+  }
+
+  // Another tool or an agent may edit the same file. With no unsaved typing here, take their version quietly; otherwise ask.
+  function reload() {
+    var path = current, t = $('body'), a = t.selectionStart, b = t.selectionEnd, top = t.scrollTop;
+    return api('/api/doc?path=' + encodeURIComponent(path)).then(function (doc) {
+      if (path !== current) return;
+      mtime = doc.mtime; dirty = false; conflict = false; show(doc);
+      t.selectionStart = Math.min(a, t.value.length); t.selectionEnd = Math.min(b, t.value.length); t.scrollTop = top;
+      store('write:backup', null); status('Updated: the file was changed outside the app'); list();
+    });
+  }
+  function askConflict() {
+    if (conflict) return; conflict = true; status('This draft changed outside the app');
+    dialog('<h2>This draft was changed outside the app</h2><p>Another tool or an agent edited the file while you had unsaved changes here. Which version do you want to keep?</p>' +
+      '<div class="row"><button type="button" id="ctheirs">Load the file’s version</button><button type="button" class="primary" id="cmine">Keep what I have here</button></div>');
+    $('ctheirs').addEventListener('click', function () { closeDialog(); reload(); });
+    $('cmine').addEventListener('click', function () { closeDialog(); dirty = true; save(true); });
+  }
+  function watch() {
+    if (!current || document.hidden || saving || conflict) return;
+    var path = current, seq = saveSeq;
+    api('/api/stat?path=' + encodeURIComponent(path)).then(function (r) {
+      if (path !== current || seq !== saveSeq || saving || r.mtime <= mtime + 0.001) return;
+      if (dirty) askConflict(); else reload();
+    }).catch(function () {});
+  }
+
+  // ---------------------------------------------------------------- right-hand pane
+  function setPane(name) {
+    pane = name; $('app').dataset.pane = name; store('write:pane', name);
+    $('libpane').hidden = name !== 'library'; $('prevpane').hidden = name !== 'preview';
+    $('showlib').setAttribute('aria-pressed', name === 'library'); $('showprev').setAttribute('aria-pressed', name === 'preview');
+    if (name === 'preview') render();
+    if (name === 'library') { search(true); $('libq').focus(); }
+  }
 
   function render() {
-    if ($('app').classList.contains('nopreview')) return;
+    if (pane !== 'preview' || !current) return;
     var seq = ++renderSeq;
     api('/api/render', { md: $('body').value }).then(function (r) {
       if (seq !== renderSeq) return;
@@ -144,21 +267,103 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
     }).catch(function () {});
   }
 
-  function insert(text) {
-    var t = $('body'), a = t.selectionStart, b = t.selectionEnd;
-    t.value = t.value.slice(0, a) + text + t.value.slice(b); t.selectionStart = t.selectionEnd = a + text.length; changed();
+  // ---------------------------------------------------------------- typing helpers
+  // Goes through the browser's own editing so that Undo still works.
+  function insert(text, from, to) {
+    var t = $('body'); t.focus();
+    if (from !== undefined) t.setSelectionRange(from, to);
+    var done = false; try { done = document.execCommand('insertText', false, text); } catch (e) {}
+    if (!done) { var a = t.selectionStart; t.setRangeText(text, a, t.selectionEnd, 'end'); }
+    changed();
+  }
+  // A block (quote card, image) needs a blank line on each side.
+  function insertBlock(text) {
+    var t = $('body'), before = t.value.slice(0, t.selectionStart), after = t.value.slice(t.selectionEnd);
+    var lead = !before || /\n\n$/.test(before) ? '' : /\n$/.test(before) ? '\n' : '\n\n';
+    var tail = /^\n\n/.test(after) ? '' : /^\n/.test(after) ? '\n' : '\n\n';
+    insert(lead + text + tail);
   }
   function upload(file) {
     status('Adding image…');
     var name = file.name && file.name !== 'image.png' ? file.name : 'image.' + (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
-    return api('/api/image?name=' + encodeURIComponent(name), file, true).then(function (r) { insert('\n![](' + r.path + ')\n'); }).catch(function (e) { status('Image not added: ' + e.message); });
+    return api('/api/image?name=' + encodeURIComponent(name), file, true).then(function (r) { insertBlock('![](' + r.path + ')'); }).catch(function (e) { status('Image not added: ' + e.message); });
   }
 
   function dialog(html) { $('dialogbody').innerHTML = html; $('dialog').hidden = false; }
   function closeDialog() { $('dialog').hidden = true; }
 
+  // ---------------------------------------------------------------- library
+  function search(fresh) { // fresh: first fetch anything saved from the phone
+    var seq = ++libSeq;
+    api('/api/library?q=' + encodeURIComponent($('libq').value) + ($('libquotes').checked ? '&quotes=1' : '') + (fresh === true ? '&fresh=1' : '')).then(function (r) {
+      if (seq !== libSeq) return;
+      items = r.items;
+      $('libcount').textContent = r.total > r.items.length ? 'First ' + r.items.length + ' of ' + r.total.toLocaleString() : r.total.toLocaleString() + (r.total === 1 ? ' source' : ' sources');
+      $('libpending').hidden = !r.pending;
+      $('libpendingtext').textContent = r.pending + (r.pending === 1 ? ' saved item is' : ' saved items are') + ' not on the site yet';
+      var can = current ? '' : ' disabled title="Open a draft first"';
+      $('libres').innerHTML = r.items.map(function (it, i) {
+        var where = [it.domain, it.author, it.date, it.saved ? 'saved' : '', it.cited_in.length ? 'cited in ' + it.cited_in.length + (it.cited_in.length === 1 ? ' post' : ' posts') : ''].filter(Boolean).join(' · ');
+        return '<article class="item" data-i="' + i + '"><h3>' + (it.url ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>' : esc(it.title)) + '</h3>' +
+          '<span class="meta">' + esc(where) + '</span>' + (it.note ? '<p class="note">' + esc(it.note) + '</p>' : '') +
+          it.quotes.map(function (q, n) {
+            return '<blockquote><p>' + esc(q.text) + '</p><span class="acts"><button type="button" data-act="quote" data-n="' + n + '"' + can + '>Insert quote</button>' + (q.text.length > 280 ? '<button type="button" class="more" data-act="more">Show all</button>' : '') + '</span></blockquote>';
+          }).join('') +
+          '<span class="acts">' + (it.url ? '<button type="button" data-act="link"' + can + '>Insert link</button>' : '') + '<button type="button" data-act="add">Add a quote</button></span></article>';
+      }).join('') || '<p class="meta" style="padding:16px 0">Nothing matches. “Save new” adds a link or a quote.</p>';
+    }).catch(function (e) { $('libres').innerHTML = '<p class="meta" style="padding:16px 0">The library could not be loaded: ' + esc(e.message) + '</p>'; });
+  }
+
+  function form(it) {
+    $('libform').hidden = false; $('fmsg').textContent = '';
+    $('furl').value = it ? it.url : ''; $('ftitle').value = it ? it.title : ''; $('fauthor').value = it ? it.author : '';
+    $('fquote').value = ''; $('fnote').value = ''; $('ftags').value = it ? it.tags.join(', ') : '';
+    $('fsaveinsert').disabled = !current; $('libform').parentNode.scrollTop = 0;
+    (it ? $('fquote') : $('furl')).focus();
+  }
+  function details() {
+    var url = $('furl').value.trim();
+    if (!/^https?:\/\//.test(url) || $('ftitle').value.trim()) return;
+    $('fmsg').textContent = 'Looking up the title…';
+    api('/api/details?url=' + encodeURIComponent(url)).then(function (r) {
+      if ($('furl').value.trim() !== url) return;
+      if (!$('ftitle').value.trim()) $('ftitle').value = r.title; if (!$('fauthor').value.trim()) $('fauthor').value = r.author;
+      $('fmsg').textContent = r.title ? '' : 'No title found on that page: type one.';
+    }).catch(function () { $('fmsg').textContent = ''; });
+  }
+  function saveItem(andInsert) {
+    var data = { url: $('furl').value, title: $('ftitle').value, author: $('fauthor').value, quote: $('fquote').value, note: $('fnote').value, tags: $('ftags').value };
+    if (!(data.url + data.title + data.quote + data.note).trim()) { $('fmsg').textContent = 'Add a link, a quote or a note.'; return; }
+    $('fmsg').textContent = 'Saving…';
+    api('/api/library/save', data).then(function (r) {
+      $('libform').hidden = true; status((r.created ? 'Saved to the library: ' : 'Added to ') + r.path);
+      $('libq').value = r.title; $('libquotes').checked = false;
+      if (andInsert && current) {
+        return api('/api/library?q=' + encodeURIComponent(r.title)).then(function (found) {
+          var it = found.items.filter(function (x) { return x.path === r.path; })[0], quote = data.quote.trim();
+          var q = it && it.quotes.filter(function (x) { return x.text === quote; })[0];
+          if (q) insertBlock(q.quoteback); else if (it) insert(it.link_markdown);
+        });
+      }
+    }).then(search).catch(function (e) { $('fmsg').textContent = 'Not saved: ' + e.message; });
+  }
+  function sync() {
+    dialog('<h2>Put saved items on the site?</h2><p>This commits the new and changed files in <code>_library/</code> and pushes to GitHub. They show in the library a minute or two later.</p>' +
+      '<div class="row"><button type="button" id="scancel">Not yet</button><button type="button" class="primary" id="sgo">Put on site</button></div>');
+    $('scancel').addEventListener('click', closeDialog);
+    $('sgo').addEventListener('click', function () {
+      dialog('<h2>Working…</h2><p>Committing and pushing.</p>');
+      api('/api/library/sync', {}).then(function (r) {
+        dialog('<h2>' + (r.ok ? 'On its way to the site' : 'Not pushed') + '</h2><pre>' + esc(r.log) + '</pre><div class="row"><button type="button" class="primary" id="sdone">Done</button></div>');
+        $('sdone').addEventListener('click', closeDialog); search();
+      }).catch(function (e) { dialog('<h2>Not pushed</h2><pre>' + esc(e.message) + '</pre><div class="row"><button type="button" class="primary" id="sdone">Close</button></div>'); $('sdone').addEventListener('click', closeDialog); });
+    });
+  }
+
+  // ---------------------------------------------------------------- publishing
   function askPublish() {
     flush().then(function () {
+      if (dirty || conflict) return status('Not published: this draft has changes that are not saved yet.');
       var slug = current.replace(/^.*\/(\d{4}-\d{1,2}-\d{1,2}-)?/, '').replace(/\.md$/, ''), today = new Date(); today = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       dialog('<h2>Publish “' + esc($('title').value) + '”?</h2>' +
         '<p>This moves the draft into <code>_posts/</code>, commits it with any new images it uses, and pushes to GitHub. It is live a minute or two later, and it goes out in the RSS feed.</p>' +
@@ -178,41 +383,61 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body
     });
   }
 
+  // ---------------------------------------------------------------- wiring
   ['title', 'subtitle', 'body'].forEach(function (id) { $(id).addEventListener('input', changed); });
-  $('body').addEventListener('paste', function (e) {
-    var files = [].filter.call(e.clipboardData.files || [], function (f) { return f.type.indexOf('image/') === 0; });
-    if (files.length) { e.preventDefault(); files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve()); }
-  });
+  function images(list) { return [].filter.call(list || [], function (f) { return f.type.indexOf('image/') === 0; }); }
+  function uploadAll(files) { files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve()); }
+  $('body').addEventListener('paste', function (e) { var files = images(e.clipboardData.files); if (files.length) { e.preventDefault(); uploadAll(files); } });
   $('body').addEventListener('dragover', function (e) { e.preventDefault(); $('body').classList.add('drop'); });
   $('body').addEventListener('dragleave', function () { $('body').classList.remove('drop'); });
-  $('body').addEventListener('drop', function (e) {
-    $('body').classList.remove('drop');
-    var files = [].filter.call(e.dataTransfer.files || [], function (f) { return f.type.indexOf('image/') === 0; });
-    if (files.length) { e.preventDefault(); files.reduce(function (p, f) { return p.then(function () { return upload(f); }); }, Promise.resolve()); }
-  });
+  $('body').addEventListener('drop', function (e) { $('body').classList.remove('drop'); var files = images(e.dataTransfer.files); if (files.length) { e.preventDefault(); uploadAll(files); } });
   $('body').addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
       e.preventDefault();
       var t = $('body'), sel = t.value.slice(t.selectionStart, t.selectionEnd), wrap = e.key === 'b' ? '**' : '*';
       insert(e.key === 'k' ? '[' + sel + ']()' : wrap + sel + wrap);
       if (e.key === 'k') t.selectionStart = t.selectionEnd = t.selectionEnd - 1;
+      else if (!sel) t.selectionStart = t.selectionEnd = t.selectionEnd - wrap.length;
     }
   });
-  document.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); flush(); } if (e.key === 'Escape') closeDialog(); });
-  $('toggle').addEventListener('click', function () { var off = $('app').classList.toggle('nopreview'); $('toggle').textContent = off ? 'Show preview' : 'Hide preview'; if (!off) render(); });
+  document.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); flush(); } });
+  $('showlib').addEventListener('click', function () { setPane(pane === 'library' ? 'none' : 'library'); });
+  $('showprev').addEventListener('click', function () { setPane(pane === 'preview' ? 'none' : 'preview'); });
   $('publish').addEventListener('click', askPublish);
   $('new').addEventListener('click', function () {
     dialog('<h2>New draft</h2><label>Title<input id="ntitle" placeholder="Working title"></label><div class="row"><button type="button" id="ncancel">Cancel</button><button type="button" class="primary" id="ngo">Start writing</button></div>');
     $('ntitle').focus(); $('ncancel').addEventListener('click', closeDialog);
-    function go() { api('/api/new', { title: $('ntitle').value }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }); }
+    function go() { api('/api/new', { title: $('ntitle').value }).then(function (r) { closeDialog(); return open(r.path); }).then(function () { $('body').focus(); }).catch(function (e) { status(e.message); }); }
     $('ngo').addEventListener('click', go); $('ntitle').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
   });
+
+  $('libq').addEventListener('input', function () { clearTimeout(libTimer); libTimer = setTimeout(search, 180); });
+  $('libquotes').addEventListener('change', search);
+  $('libnew').addEventListener('click', function () { form(null); });
+  $('libsync').addEventListener('click', sync);
+  $('furl').addEventListener('change', details);
+  $('fcancel').addEventListener('click', function () { $('libform').hidden = true; });
+  $('libform').addEventListener('submit', function (e) { e.preventDefault(); saveItem(false); });
+  $('fsaveinsert').addEventListener('click', function () { saveItem(true); });
+  $('libres').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var it = items[+b.closest('.item').dataset.i], act = b.dataset.act;
+    if (act === 'more') { var all = b.closest('blockquote').classList.toggle('open'); b.textContent = all ? 'Show less' : 'Show all'; }
+    else if (act === 'add') form(it);
+    else if (act === 'quote') { insertBlock(it.quotes[+b.dataset.n].quoteback); status('Quote added to the draft'); }
+    else if (act === 'link') { insert(it.link_markdown); status('Link added to the draft'); }
+  });
+
   window.addEventListener('beforeunload', function (e) { if (dirty) { save(); e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('focus', watch);
+  setInterval(watch, 3000);
 
   list().then(function () {
     var last = decodeURIComponent(location.hash.slice(1)) || null; // a draft path after # opens that draft
-    if (!last) { try { last = localStorage.getItem('write:last'); } catch (e) {} }
-    if (last && last.indexOf('wiki/drafts/') === 0) open(last);
+    if (!last) { try { last = JSON.parse(stored('write:backup')).path; } catch (e) {} }
+    if (!last) last = stored('write:last');
+    var p = stored('write:pane'); if (p === 'library') setPane(p); // the preview always starts closed
+    if (last && (last.indexOf('wiki/drafts/') === 0 || last.indexOf('_posts/') === 0)) open(last);
   });
 })();
 </script>

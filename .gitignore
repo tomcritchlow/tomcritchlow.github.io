@@ -9,3 +9,5 @@ vendor/
 # design screenshots are regenerable
 docs/design/**/*.png
 .claude/worktrees/
+__pycache__/
+.wrangler/
