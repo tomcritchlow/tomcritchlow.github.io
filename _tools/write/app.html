@@ -10,14 +10,14 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
 button{font-family:var(--font-body)}
-.bar{background:var(--green);color:var(--on-field);display:flex;align-items:center;gap:10px;padding:10px 16px}
-.bar b{font-weight:700;letter-spacing:-.01em}
-.bar .status{font:400 12.5px/1.3 var(--font-mono);margin:0 6px 0 auto;text-align:right}
-.bar button,.dialog button{font:600 14px/1 var(--font-body);border:2px solid var(--on-field);background:transparent;color:var(--on-field);border-radius:8px;padding:8px 13px;cursor:pointer}
-.bar button.primary,.dialog button.primary,.bar button[aria-pressed="true"]{background:var(--on-field);color:var(--green)}
-.bar button.primary{margin-left:8px}
-.bar button:disabled{opacity:.45;cursor:default}
-.bar button:focus-visible,.side button:focus-visible{outline:2px solid var(--on-field);outline-offset:2px}
+.topbar{background:var(--green);color:var(--on-field);display:flex;align-items:center;gap:10px;padding:10px 16px}
+.topbar b{font-weight:700;letter-spacing:-.01em}
+.topbar .status{font:400 12.5px/1.3 var(--font-mono);margin:0 6px 0 auto;text-align:right}
+.topbar button,.dialog button{font:600 14px/1 var(--font-body);border:2px solid var(--on-field);background:transparent;color:var(--on-field);border-radius:8px;padding:8px 13px;cursor:pointer}
+.topbar button.primary,.dialog button.primary,.topbar button[aria-pressed="true"]{background:var(--on-field);color:var(--green)}
+.topbar button.primary{margin-left:8px}
+.topbar button:disabled{opacity:.45;cursor:default}
+.topbar button:focus-visible,.side button:focus-visible{outline:2px solid var(--on-field);outline-offset:2px}
 .app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
 .app[data-pane="library"]{grid-template-columns:250px minmax(0,1fr) minmax(320px,420px)}
 .app[data-pane="preview"]{grid-template-columns:250px minmax(0,1fr) minmax(0,1fr)}
@@ -29,7 +29,7 @@ button{font-family:var(--font-body)}
 .side button.doc b{display:block;font-weight:600;font-size:14px;line-height:1.3}
 .side button.doc small{font:400 11.5px/1.4 var(--font-mono);color:var(--muted)}
 .side .new{margin:2px 8px 4px;width:calc(100% - 16px);border:1px dashed var(--rule);background:none;color:var(--green-ink);font:600 13.5px/1 var(--font-body);padding:9px;border-radius:7px;cursor:pointer}
-.edit{display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;padding:22px clamp(16px,3vw,40px) 0;width:100%;max-width:860px;margin:0 auto;box-sizing:border-box}
+.edit{position:relative;display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;padding:22px clamp(16px,3vw,40px) 0;width:100%;max-width:860px;margin:0 auto;box-sizing:border-box}
 .edit input{font:700 30px/1.15 var(--font-body);letter-spacing:-.025em;border:0;background:none;color:var(--fg);padding:0;width:100%;outline:none}
 .edit input.sub{font:400 17px/1.3 var(--font-body);letter-spacing:0;color:var(--muted);margin:6px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
 .edit textarea{font:400 15px/1.65 var(--font-mono);border:0;background:none;color:var(--fg);resize:none;outline:none;width:100%;min-height:0;padding:0 0 40vh;tab-size:2}
@@ -76,11 +76,19 @@ button{font-family:var(--font-body)}
 .dialog button.primary{background:var(--green-ink);border-color:var(--green-ink);color:var(--bg)}
 .dialog pre{font:400 12px/1.5 var(--font-mono);background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
 .dialog code{font-family:var(--font-mono);font-size:13px}
+/* slash menu: /quote and /link search the library without leaving the text */
+.slash{position:absolute;z-index:5;width:min(520px,calc(100% - 24px));max-height:300px;overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 30px oklch(0.2 0.02 155 / .18);padding:5px}
+.slash button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--fg);font:400 14px/1.4 var(--font-body);padding:8px 10px;border-radius:7px;cursor:pointer}
+.slash button[aria-selected="true"]{background:var(--wash)}
+.slash button b{display:block;font-weight:600}
+.slash button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:13px}
+.slash button code{font:600 13px/1 var(--font-mono);color:var(--green-ink)}
+.slash p{margin:0;padding:8px 10px;font-size:13px;color:var(--muted)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div class="bar">
+<div class="topbar">
   <b>Write</b>
   <span class="status" id="status" aria-live="polite"></span>
   <button type="button" id="showlib" aria-pressed="false">Library</button>
@@ -98,7 +106,8 @@ button{font-family:var(--font-body)}
     <input id="title" placeholder="Title" aria-label="Title" autocomplete="off">
     <input id="subtitle" class="sub" placeholder="Subtitle" aria-label="Subtitle" autocomplete="off">
     <textarea id="body" aria-label="Post text, in Markdown" spellcheck="true" placeholder="Start writing. Paste or drop an image to add it."></textarea>
-    <div class="foot"><span id="words"></span><span id="file"></span></div>
+    <div class="foot"><span id="words"></span><span id="file"></span><span style="margin-left:auto">Type /quote or /link to pull from the library</span></div>
+    <div class="slash" id="slash" role="listbox" aria-label="Insert from the library" hidden></div>
   </section>
   <aside class="pane lib" id="libpane" aria-label="Library" hidden>
     <div class="libhead">
@@ -375,6 +384,67 @@ button{font-family:var(--font-body)}
     });
   }
 
+  // ---------------------------------------------------------------- slash commands
+  // Typing "/quote words" or "/link words" at the start of a line or after a space searches the library in place.
+  var COMMANDS = [{ name: 'quote', hint: 'Insert a quote from the library' }, { name: 'link', hint: 'Insert a link from the library' }];
+  var slash = { open: false, from: 0, rows: [], at: 0, seq: 0, timer: 0 };
+  function caretTop() { // where the caret is, measured with a hidden copy of the text
+    var t = $('body'), cs = getComputedStyle(t), m = document.createElement('div'), mark = document.createElement('span');
+    m.style.cssText = 'position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;top:0;left:0;width:' + t.clientWidth + 'px;font:' + cs.font + ';line-height:' + cs.lineHeight + ';tab-size:' + cs.tabSize;
+    m.textContent = t.value.slice(0, t.selectionStart); mark.textContent = '\u200b'; m.appendChild(mark); $('edit').appendChild(m);
+    var top = mark.offsetTop + mark.offsetHeight; m.remove();
+    return t.offsetTop + top - t.scrollTop;
+  }
+  function closeSlash() { slash.open = false; slash.seq++; clearTimeout(slash.timer); $('slash').hidden = true; }
+  function drawSlash(note) {
+    var box = $('slash'); box.textContent = '';
+    slash.rows.forEach(function (r, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', i === slash.at);
+      b.innerHTML = r.html; b.addEventListener('mousedown', function (e) { e.preventDefault(); pickSlash(i); }); box.appendChild(b);
+      if (i === slash.at) setTimeout(function () { b.scrollIntoView({ block: 'nearest' }); }, 0);
+    });
+    if (note) { var p = document.createElement('p'); p.textContent = note; box.appendChild(p); }
+    var top = caretTop() + 6, room = $('edit').clientHeight - top;
+    box.style.left = $('body').offsetLeft + 'px';
+    if (room < 180) { box.style.top = 'auto'; box.style.bottom = ($('edit').clientHeight - top + 34) + 'px'; } else { box.style.bottom = 'auto'; box.style.top = top + 'px'; }
+    box.hidden = false; slash.open = true;
+  }
+  function pickSlash(i) {
+    var r = slash.rows[i], t = $('body'); if (!r) return;
+    var from = slash.from, to = t.selectionStart;
+    if (r.complete) { insert('/' + r.complete + ' ', from, to); return; } // a command name: finish typing it and keep searching
+    closeSlash(); t.focus(); t.setSelectionRange(from, to);
+    if (r.block) insertBlock(r.text); else insert(r.text);
+    status(r.block ? 'Quote added to the draft' : 'Link added to the draft');
+  }
+  function checkSlash() {
+    var t = $('body'); if (t.selectionStart !== t.selectionEnd) return closeSlash();
+    var before = t.value.slice(0, t.selectionStart), m = /(?:^|\s)\/([a-z]*)(?: ([^\n]{0,60}))?$/.exec(before);
+    if (!m) return closeSlash();
+    var word = m[1], query = m[2], cmd = { q: 'quote', l: 'link' }[word] || word;
+    slash.from = before.length - (m[0].length - (/^\s/.test(m[0]) ? 1 : 0));
+    if (query === undefined) { // still typing the command itself
+      slash.rows = COMMANDS.filter(function (c) { return c.name.indexOf(word) === 0; }).map(function (c) { return { complete: c.name, html: '<code>/' + c.name + '</code> ' + esc(c.hint) }; });
+      slash.at = 0; if (!slash.rows.length) return closeSlash();
+      return drawSlash();
+    }
+    if (cmd !== 'quote' && cmd !== 'link') return closeSlash();
+    var seq = ++slash.seq; clearTimeout(slash.timer);
+    slash.timer = setTimeout(function () {
+      api('/api/library?q=' + encodeURIComponent(query) + (cmd === 'quote' ? '&quotes=1' : '')).then(function (r) {
+        if (seq !== slash.seq) return;
+        var rows = [];
+        r.items.forEach(function (it) {
+          var where = [it.domain, it.author].filter(Boolean).join(' · ');
+          if (cmd === 'link') { if (it.url) rows.push({ text: it.link_markdown, html: '<b>' + esc(it.title) + '</b><span>' + esc(where) + '</span>' }); }
+          else it.quotes.forEach(function (q) { rows.push({ text: q.quoteback, block: true, html: '<b>' + esc(it.title) + (it.author ? ' · ' + esc(it.author) : '') + '</b><span>' + esc(q.text) + '</span>' }); });
+        });
+        slash.rows = rows.slice(0, 12); slash.at = 0;
+        drawSlash(rows.length ? '' : query ? 'Nothing in the library matches “' + query + '”.' : 'Type a few words to search.');
+      }).catch(function () { if (seq === slash.seq) { slash.rows = []; drawSlash('The library could not be searched just now.'); } });
+    }, query ? 160 : 0);
+  }
+
   // ---------------------------------------------------------------- publishing
   function askPublish() {
     flush().then(function () {
@@ -406,7 +476,16 @@ button{font-family:var(--font-body)}
   $('body').addEventListener('dragover', function (e) { e.preventDefault(); $('body').classList.add('drop'); });
   $('body').addEventListener('dragleave', function () { $('body').classList.remove('drop'); });
   $('body').addEventListener('drop', function (e) { $('body').classList.remove('drop'); var files = images(e.dataTransfer.files); if (files.length) { e.preventDefault(); uploadAll(files); } });
+  $('body').addEventListener('input', checkSlash);
+  $('body').addEventListener('click', checkSlash);
+  $('body').addEventListener('blur', function () { setTimeout(closeSlash, 150); });
+  $('body').addEventListener('scroll', function () { if (slash.open) closeSlash(); });
   $('body').addEventListener('keydown', function (e) {
+    if (slash.open) {
+      if (e.key === 'Escape') { e.preventDefault(); return closeSlash(); }
+      if (slash.rows.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); slash.at = (slash.at + (e.key === 'ArrowDown' ? 1 : slash.rows.length - 1)) % slash.rows.length; return drawSlash(); }
+      if (slash.rows.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); return pickSlash(slash.at); }
+    }
     if ((e.metaKey || e.ctrlKey) && (e.key === 'b' || e.key === 'i' || e.key === 'k')) {
       e.preventDefault();
       var t = $('body'), sel = t.value.slice(t.selectionStart, t.selectionEnd), wrap = e.key === 'b' ? '**' : '*';
