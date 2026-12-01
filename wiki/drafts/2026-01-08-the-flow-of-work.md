@@ -6,6 +6,8 @@ layout: blog
 
 What is happening to knowledge work?
 
+Testing.
+
 Much like the rest of society, office work no longer has anything to do with the office. We have moved from a physical office to a virtual office - the logic of work was once calendar days and is now an always on stream of notifications.
 
 Space has become a space of flows:
@@ -343,5 +345,3 @@ If you want, I can now turn these into a **provocative blog-post spine** (thesis
 [9]: https://pmc.ncbi.nlm.nih.gov/articles/PMC9284085/ "
             Human–Autonomy Teaming: A Review and Analysis of the Empirical Literature - PMC
         "
-
-
