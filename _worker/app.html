@@ -91,6 +91,7 @@ button{font-family:var(--font-body)}
 <div class="topbar">
   <b>Write</b>
   <span class="status" id="status" aria-live="polite"></span>
+  <button type="button" id="save" disabled>Save</button>
   <button type="button" id="showlib" aria-pressed="false">Library</button>
   <button type="button" id="showprev" aria-pressed="false">Preview</button>
   <button type="button" class="primary" id="publish" disabled>Publish…</button>
@@ -135,12 +136,12 @@ button{font-family:var(--font-body)}
 
 <script>
 (function () {
-  // Served at tomcritchlow.com/write. Drafts are files on GitHub, so a save is a commit: the text is kept in
-  // this browser as you type and committed when you pause, leave the tab or press Cmd-S.
+  // Served at tomcritchlow.com/write. Drafts are files in a public GitHub repository, so a save is a public commit.
+  // Nothing is sent on its own: the text is kept in this browser as you type, and committed only by Save or Cmd-S.
   var CFG = __CONFIG__, $ = function (id) { return document.getElementById(id); };
-  var SAVE_AFTER = CFG.hosted ? 90000 : 1200, WATCH_EVERY = CFG.hosted ? 45000 : 3000;
+  var WATCH_EVERY = 45000;
   var current = null, rev = null, dirty = false, saving = false, inFlight = Promise.resolve(), saveSeq = 0, conflict = false, isPost = false;
-  var saveTimer = 0, renderTimer = 0, renderSeq = 0, libTimer = 0, libSeq = 0, pane = 'none', items = [];
+  var renderTimer = 0, renderSeq = 0, libTimer = 0, libSeq = 0, pane = 'none', items = [], listed = null;
 
   function api(path, body, raw) {
     var opt = { headers: { 'X-Token': CFG.token } }; path = CFG.base + path;
@@ -149,7 +150,13 @@ button{font-family:var(--font-body)}
       return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || r.statusText); e.code = r.status; throw e; } return j; });
     });
   }
-  var SAVED = CFG.hosted ? 'Saved to GitHub' : 'Saved';
+  var SAVED = 'Saved to GitHub', UNSAVED = 'Not saved: kept in this browser only. Press Save or ⌘S to commit it to GitHub';
+  function bkey(path) { return 'write:backup:' + path; }
+  function isNew(path) { return !!path && path.indexOf('new:') === 0; } // a draft that exists only in this browser so far
+  function parse(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+  function today() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  var NEW = 'New draft: it is only in this browser until you press Save';
+  function setDirty(v) { dirty = v; $('save').disabled = !v; }
   function status(text) { $('status').textContent = text; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ago(t) { var d = (Date.now() / 1000 - t) / 86400; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : new Date(t * 1000).toISOString().slice(0, 10); }
@@ -158,74 +165,99 @@ button{font-family:var(--font-body)}
 
   // ---------------------------------------------------------------- drafts
   function list() {
-    return api('/api/list').then(function (data) {
+    return api('/api/list').then(function (data) { listed = data; draw(); }).catch(function () {});
+  }
+  function draw() {
+    var data = listed; if (!data) return;
+    {
       $('postshead').hidden = !data.posts.length;
-      [['drafts', data.drafts], ['posts', data.posts]].forEach(function (pair) {
+      var local = [];
+      try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf('write:backup:new:') === 0) { var nb = parse(localStorage.getItem(k)) || {}; local.push({ path: k.slice(13), title: nb.title || 'Untitled', words: (nb.body || '').trim().split(/\s+/).filter(Boolean).length }); } } } catch (e) {}
+      local.sort(function (a, b) { return a.path < b.path ? 1 : -1; });
+      [['drafts', local.concat(data.drafts)], ['posts', data.posts]].forEach(function (pair) {
         var box = $(pair[0]); box.textContent = '';
         pair[1].forEach(function (d) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'doc';
           b.setAttribute('aria-current', d.path === current);
-          b.innerHTML = '<b>' + esc(d.title) + '</b><small>' + d.words.toLocaleString() + ' words · ' + (pair[0] !== 'drafts' ? d.path.slice(7, 17) : d.mtime ? ago(d.mtime) : (/\d{4}-\d\d-\d\d/.exec(d.path) || [''])[0]) + '</small>';
+          b.innerHTML = '<b>' + esc(d.title) + '</b><small>' + d.words.toLocaleString() + ' words · ' + (isNew(d.path) ? 'not on GitHub yet' : pair[0] !== 'drafts' ? d.path.slice(7, 17) : d.mtime ? ago(d.mtime) : (/\d{4}-\d\d-\d\d/.exec(d.path) || [''])[0]) + (!isNew(d.path) && stored(bkey(d.path)) ? ' · not saved' : '') + '</small>';
           b.addEventListener('click', function () { open(d.path); });
           box.appendChild(b);
         });
       });
-    }).catch(function () {});
+    }
   }
 
   function show(doc) { $('title').value = doc.title; $('subtitle').value = doc.subtitle; $('body').value = doc.body; count(); render(); }
 
+  // A new draft is not a file yet: it becomes one the first time it is saved, so nothing empty is ever committed.
+  function startNew(path) {
+    current = path || 'new:' + Date.now(); rev = null; setDirty(false); conflict = false; isPost = false;
+    show({ title: '', subtitle: '', body: '' });
+    $('empty').hidden = true; $('edit').hidden = false; $('publish').disabled = false; $('publish').textContent = 'Publish…';
+    $('file').textContent = 'not on GitHub yet'; status(NEW); store('write:last', current);
+    var b = parse(stored(bkey(current)));
+    if (b) { show(b); setDirty(true); status(UNSAVED); }
+    draw(); if (pane === 'library') search();
+  }
+
   function open(path) {
-    return flush().then(function () {
-      if (current && dirty && path !== current) throw new Error('Not switched: this draft has changes that could not be saved yet.');
+    if (isNew(path)) return inFlight.then(function () { startNew(path); });
+    // Unsaved text stays in this browser, one copy per draft, so switching drafts sends nothing.
+    return inFlight.then(function () {
       return api('/api/doc?path=' + encodeURIComponent(path));
     }).then(function (doc) {
-      current = path; rev = doc.rev; dirty = false; conflict = false; isPost = path.indexOf('_posts/') === 0;
+      current = path; rev = doc.rev; setDirty(false); conflict = false; isPost = path.indexOf('_posts/') === 0;
       show(doc);
       $('empty').hidden = true; $('edit').hidden = false;
       $('publish').disabled = isPost; $('publish').textContent = isPost ? 'Published' : 'Publish…';
       $('file').textContent = path; status(isPost ? 'Editing a published post: changes save to the file but are not pushed' : SAVED);
-      list(); store('write:last', path); recover(doc); if (pane === 'library') search();
+      list(); store('write:last', path); restore(doc); if (pane === 'library') search();
     }).catch(function (e) { status(e.message); });
   }
 
-  // Text that never reached the disk (the app was stopped, the tab was closed) is kept in the browser and offered back.
-  function recover(doc) {
-    var b = null; try { b = JSON.parse(stored('write:backup')); } catch (e) {}
-    if (!b || b.path !== current) return;
-    if (b.body === doc.body && b.title === doc.title && b.subtitle === doc.subtitle) return store('write:backup', null);
-    dialog('<h2>Recover unsaved text?</h2><p>This browser holds a version of this draft from ' + esc(new Date(b.t).toLocaleString()) + ' that was never saved to the file (' + b.body.trim().split(/\s+/).filter(Boolean).length.toLocaleString() + ' words, the file has ' + doc.body.trim().split(/\s+/).filter(Boolean).length.toLocaleString() + ').</p>' +
-      '<div class="row"><button type="button" id="rno">Use the file</button><button type="button" class="primary" id="ryes">Recover it</button></div>');
-    $('rno').addEventListener('click', function () { store('write:backup', null); closeDialog(); });
-    $('ryes').addEventListener('click', function () { closeDialog(); show(b); changed(); });
+  // Text typed here and not yet saved comes back as it was left.
+  function restore(doc) {
+    var b = parse(stored(bkey(current)));
+    if (!b) return;
+    if (b.body === doc.body && b.title === doc.title && b.subtitle === doc.subtitle) { store(bkey(current), null); return draw(); }
+    show(b); setDirty(true); status(UNSAVED);
+    if (b.rev && b.rev !== doc.rev) { rev = b.rev; askConflict(); } // the file moved on since this text was typed
   }
 
   function count() { var w = $('body').value.trim().split(/\s+/).filter(Boolean).length; $('words').textContent = w.toLocaleString() + ' words · ' + Math.max(1, Math.round(w / 230)) + ' min read'; }
 
   function save(force) {
     if (!current || !dirty || saving || (conflict && !force)) return Promise.resolve();
-    dirty = false; saving = true; saveSeq++; status('Saving…');
-    var path = current;
-    return inFlight = api('/api/save', { path: path, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, rev: rev, force: !!force })
+    var path = current, fresh = isNew(path), doc = { path: path, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, rev: rev, force: !!force, date: today() };
+    setDirty(false); saving = true; saveSeq++; status('Saving…');
+    return inFlight = api(fresh ? '/api/new' : '/api/save', doc)
       .then(function (r) {
         saving = false; saveSeq++;
-        if (path !== current) return;
+        if (fresh) { // it is a file now: carry on under its real name
+          var kept = dirty && path === current ? stored(bkey(path)) : null; store(bkey(path), null);
+          if (path !== current) return list();
+          current = r.path; $('file').textContent = current; store('write:last', current); if (kept) store(bkey(current), kept);
+        }
+        if (path !== current && !fresh) return;
         rev = r.rev; conflict = false;
-        if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(save, SAVE_AFTER); } else { status(SAVED); store('write:backup', null); }
+        if (dirty) status(UNSAVED); else { status(SAVED); store(bkey(path), null); list(); }
       })
       .catch(function (e) {
-        saving = false; saveSeq++; dirty = true;
+        saving = false; saveSeq++; setDirty(true);
         if (e.code === 409) return askConflict();
-        if (e.code === 403 || (CFG.hosted && !e.code)) return status(CFG.hosted ? 'Not saved: you may be signed out or offline. Your text is kept in this browser; reload the page to sign in and it will be offered back.' : 'Not saved: the app was restarted. Reload this page; your text is kept and will be offered back.');
-        status(e.code ? 'Not saved: ' + e.message : 'Not saved: the app is not answering. Your text is kept; start it again with python3 _tools/write.py');
-        clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000);
+        if (e.code === 403 || !e.code) return status('Not saved: you may be signed out or offline. Your text is kept in this browser; reload the page to sign in, then press Save.');
+        status('Not saved: ' + e.message.replace(/\.$/, '') + '. Your text is kept in this browser; press Save to try again.');
       });
   }
-  function flush() { clearTimeout(saveTimer); return inFlight.then(function () { return save(); }); }
+  function flush() { return inFlight.then(function () { return save(); }); }
   function changed() {
-    dirty = true; count(); if (!conflict) status(CFG.hosted ? 'Unsaved changes, kept in this browser. Saves to GitHub when you pause, or press ⌘S' : 'Editing…');
-    store('write:backup', JSON.stringify({ path: current, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, t: Date.now() }));
-    clearTimeout(saveTimer); saveTimer = setTimeout(save, SAVE_AFTER); clearTimeout(renderTimer); renderTimer = setTimeout(render, 500);
+    if (isNew(current) && !$('title').value.trim() && !$('subtitle').value.trim() && !$('body').value.trim()) { // emptied again: nothing to keep
+      store(bkey(current), null); setDirty(false); count(); status(NEW); return draw();
+    }
+    var was = dirty; setDirty(true); count(); if (!conflict) status(UNSAVED);
+    store(bkey(current), JSON.stringify({ rev: rev, title: $('title').value, subtitle: $('subtitle').value, body: $('body').value, t: Date.now() }));
+    if (!was) draw();
+    clearTimeout(renderTimer); renderTimer = setTimeout(render, 500);
   }
 
   // Another tool or an agent may edit the same file. With no unsaved typing here, take their version quietly; otherwise ask.
@@ -233,9 +265,9 @@ button{font-family:var(--font-body)}
     var path = current, t = $('body'), a = t.selectionStart, b = t.selectionEnd, top = t.scrollTop;
     return api('/api/doc?path=' + encodeURIComponent(path)).then(function (doc) {
       if (path !== current) return;
-      rev = doc.rev; dirty = false; conflict = false; show(doc);
+      rev = doc.rev; setDirty(false); conflict = false; show(doc);
       t.selectionStart = Math.min(a, t.value.length); t.selectionEnd = Math.min(b, t.value.length); t.scrollTop = top;
-      store('write:backup', null); status('Updated: the file was changed outside the app'); list();
+      store(bkey(path), null); status('Updated: the file was changed outside the app'); list();
     });
   }
   function askConflict() {
@@ -243,10 +275,10 @@ button{font-family:var(--font-body)}
     dialog('<h2>This draft was changed outside the app</h2><p>Another tool or an agent edited the file while you had unsaved changes here. Which version do you want to keep?</p>' +
       '<div class="row"><button type="button" id="ctheirs">Load the file’s version</button><button type="button" class="primary" id="cmine">Keep what I have here</button></div>');
     $('ctheirs').addEventListener('click', function () { closeDialog(); reload(); });
-    $('cmine').addEventListener('click', function () { closeDialog(); dirty = true; save(true); });
+    $('cmine').addEventListener('click', function () { closeDialog(); setDirty(true); save(true); });
   }
   function watch() {
-    if (!current || document.hidden || saving || conflict) return;
+    if (!current || isNew(current) || document.hidden || saving || conflict) return;
     var path = current, seq = saveSeq;
     api('/api/stat?path=' + encodeURIComponent(path)).then(function (r) {
       if (path !== current || seq !== saveSeq || saving || r.rev === rev) return;
@@ -307,10 +339,22 @@ button{font-family:var(--font-body)}
     var tail = /^\n\n/.test(after) ? '' : /^\n/.test(after) ? '\n' : '\n\n';
     insert(lead + text + tail);
   }
+  // An image is a public commit of its own, so it is shown and confirmed first.
   function upload(file) {
-    status('Adding image…');
     var name = file.name && file.name !== 'image.png' ? file.name : 'image.' + (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
-    return api('/api/image?name=' + encodeURIComponent(name), file, true).then(function (r) { insertBlock('![](' + r.path + ')'); }).catch(function (e) { status('Image not added: ' + e.message); });
+    return new Promise(function (done) {
+      var src = URL.createObjectURL(file);
+      dialog('<h2>Add this image?</h2><p><img src="' + src + '" alt="" style="display:block;max-width:100%;max-height:40vh;border-radius:6px"></p>' +
+        '<p>It uploads to the public GitHub repository straight away (' + Math.max(1, Math.round(file.size / 1024)).toLocaleString() + ' KB), before the draft itself is saved.</p>' +
+        '<div class="row"><button type="button" id="ino">Cancel</button><button type="button" class="primary" id="iyes">Add image</button></div>');
+      function end() { URL.revokeObjectURL(src); closeDialog(); }
+      $('ino').addEventListener('click', function () { end(); status('Image not added'); done(); });
+      $('iyes').addEventListener('click', function () {
+        end(); status('Adding image…');
+        api('/api/image?name=' + encodeURIComponent(name), file, true).then(function (r) { insertBlock('![](' + r.path + ')'); }).catch(function (e) { status('Image not added: ' + e.message); }).then(done);
+      });
+      $('iyes').focus();
+    });
   }
 
   function dialog(html) { $('dialogbody').innerHTML = html; $('dialog').hidden = false; }
@@ -449,6 +493,7 @@ button{font-family:var(--font-body)}
   function askPublish() {
     flush().then(function () {
       if (dirty || conflict) return status('Not published: this draft has changes that are not saved yet.');
+      if (isNew(current)) return status('Write something before publishing.');
       if (!$('title').value.trim()) { $('title').focus(); return status('Give it a title before publishing.'); }
       var slug = current.replace(/^.*\/(\d{4}-\d{1,2}-\d{1,2}-)?/, '').replace(/\.md$/, '');
       if (/^untitled(-\d+)?$/.test(slug)) slug = $('title').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70); // started without a title: take the address from the title it has now
@@ -465,7 +510,7 @@ button{font-family:var(--font-body)}
           if (r.ok) { dialog('<h2>Published</h2><p>It will be live shortly at <a href="' + r.url + '" target="_blank" rel="noopener">' + esc(r.url) + '</a></p><pre>' + esc(r.log) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Done</button></div>'); }
           else { dialog('<h2>Not published</h2><pre>' + esc(r.log || r.error) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); }
           $('pdone').addEventListener('click', closeDialog);
-          if (r.path) { current = null; open(r.path); } else { if (r.ok) { current = null; dirty = false; store('write:last', null); $('edit').hidden = true; $('empty').hidden = false; $('publish').disabled = true; } list(); }
+          if (r.path) { current = null; open(r.path); } else { if (r.ok) { store(bkey(current), null); current = null; setDirty(false); store('write:last', null); $('edit').hidden = true; $('empty').hidden = false; $('publish').disabled = true; } list(); }
         }).catch(function (e) { dialog('<h2>Not published</h2><pre>' + esc(e.message) + '</pre><div class="row"><button type="button" class="primary" id="pdone">Close</button></div>'); $('pdone').addEventListener('click', closeDialog); });
       });
     });
@@ -501,14 +546,9 @@ button{font-family:var(--font-body)}
   $('showlib').addEventListener('click', function () { setPane(pane === 'library' ? 'none' : 'library'); });
   $('showprev').addEventListener('click', function () { setPane(pane === 'preview' ? 'none' : 'preview'); });
   $('publish').addEventListener('click', askPublish);
+  $('save').addEventListener('click', flush);
   // A new draft opens straight away, untitled, with the cursor in the text. The title can come later.
-  $('new').addEventListener('click', function () {
-    $('new').disabled = true; status('Starting a draft…');
-    api('/api/new', { title: '', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })
-      .then(function (r) { return open(r.path); }).then(function () { $('body').focus(); })
-      .catch(function (e) { status('Could not start a draft: ' + e.message); })
-      .then(function () { $('new').disabled = false; });
-  });
+  $('new').addEventListener('click', function () { inFlight.then(function () { startNew(); $('body').focus(); }); });
 
   $('libq').addEventListener('input', function () { clearTimeout(libTimer); libTimer = setTimeout(search, 180); });
   $('libquotes').addEventListener('change', search);
@@ -527,17 +567,16 @@ button{font-family:var(--font-body)}
     else if (act === 'link') { insert(it.link_markdown); status('Link added to the draft'); }
   });
 
-  window.addEventListener('beforeunload', function (e) { if (dirty) { save(); e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } }); // the text is kept here, but it is not on GitHub
   window.addEventListener('focus', watch);
   setInterval(watch, WATCH_EVERY);
-  document.addEventListener('visibilitychange', function () { if (document.hidden && CFG.hosted) flush(); }); // leaving the tab: commit what is there
 
   list().then(function () {
     var last = decodeURIComponent(location.hash.slice(1)) || null; // a draft path after # opens that draft
-    if (!last) { try { last = JSON.parse(stored('write:backup')).path; } catch (e) {} }
+    try { var old = JSON.parse(stored('write:backup')); if (old && old.path) store(bkey(old.path), JSON.stringify(old)); store('write:backup', null); } catch (e) {} // the earlier single backup
     if (!last) last = stored('write:last');
     var p = stored('write:pane'); if (p === 'library') setPane(p); // the preview always starts closed
-    if (last && (last.indexOf('wiki/drafts/') === 0 || last.indexOf('_posts/') === 0)) open(last);
+    if (last && (last.indexOf('wiki/drafts/') === 0 || last.indexOf('_posts/') === 0 || (isNew(last) && stored(bkey(last))))) open(last);
   });
 })();
 </script>

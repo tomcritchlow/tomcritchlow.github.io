@@ -146,12 +146,13 @@ async function save(env, h, data) {
 const validDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : new Date().toISOString().slice(0, 10));
 
 async function create(env, h, data) {
+  if (!(data.title || '').trim() && !(data.body || '').trim()) throw fail('Nothing to save yet.'); // no empty files
   const title = (data.title || '').trim(), stem = validDate(data.date) + '-' + slugify(title);
   for (let n = 1; n <= 8; n++) {
     const path = DRAFTS + '/' + stem + (n > 1 ? '-' + n : '') + '.md';
     if (await h.github(env, 'GET', path)) continue;
-    await h.github(env, 'PUT', path, { message: 'Draft: start ' + (title || 'an untitled draft'), content: h.utf8ToB64(writeDoc({ title, subtitle: '', extra: ['layout: blog'], body: '' })) });
-    return { path };
+    const r = await h.github(env, 'PUT', path, { message: 'Draft: ' + (title || 'an untitled draft'), content: h.utf8ToB64(writeDoc({ title, subtitle: (data.subtitle || '').trim(), extra: ['layout: blog'], body: data.body || '' })) });
+    return { path, rev: r.content.sha };
   }
   throw fail('Could not find a free file name.', 500);
 }
