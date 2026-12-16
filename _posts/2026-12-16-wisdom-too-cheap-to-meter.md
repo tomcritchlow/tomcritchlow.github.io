@@ -6,7 +6,7 @@ layout: blog
 
 There's something qualitatively different about Astra 6.3.
 
-A texture, a feeling that makes me think we're moving from intelligence too cheap to meter, to wisdom too cheap to meter. From raw horsepower of the models of 2026 to the emotional depth of the models of 2027....
+A texture, a feeling that makes me think we're moving from what Matt Webb called [intelligence too cheap to meter](https://interconnected.org/home/2023/10/06/ubigpt) back in 2023, to **wisdom too cheap to meter**. From raw horsepower of the models of 2026 to the emotional depth of the models of 2027....
 
 I was going to write a post but maybe I'll just let Astra finish this one.
 
