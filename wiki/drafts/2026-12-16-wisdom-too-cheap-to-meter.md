@@ -1,6 +1,6 @@
 ---
 title: Wisdom Too Cheap to Meter
-subtitle: Finite and infinite intelligence and what comes next
+subtitle: A conversation with Astra 6.3...
 layout: blog
 ---
 
